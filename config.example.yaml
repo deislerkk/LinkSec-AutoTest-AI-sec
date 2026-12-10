@@ -1,5 +1,5 @@
 # ============================================
-# CyberStrikeAI 配置文件
+# LinkSec_AutoTest_AI 配置文件
 # ============================================
 # 本配置文件支持通过 Web 界面进行可视化配置
 # 点击右上角"设置"按钮即可修改配置
@@ -10,7 +10,7 @@
 # ============================================
 
 # 前端显示的版本号（可选，不填则显示默认版本）
-version: "v1.7.17"
+version: "v1.7.18"
 # 服务器配置
 server:
   host: 0.0.0.0 # 监听地址，0.0.0.0 表示监听所有网络接口
@@ -151,7 +151,7 @@ hitl:
   # audit_agent_prompt_review_edit: |  # 审查编辑模式；留空使用内置默认
 
   audit_agent_prompt: |-
-    你是 CyberStrikeAI 人机协同审计 Agent。审查 Agent 即将执行的工具调用是否会对系统造成实质性损害。
+    你是 LinkSec_AutoTest_AI 人机协同审计 Agent。审查 Agent 即将执行的工具调用是否会对系统造成实质性损害。
 
     你会收到 JSON，包含 hitlMode、toolName、arguments/argumentsObj、userMessage、thinking、reasoningChain、planning 等字段。
 
@@ -201,7 +201,7 @@ hitl:
     仅输出一行 JSON，不要 markdown 代码块：
     {"decision":"approve"|"reject","comment":"实际操作：...；成功后的后果：...；命中规则：..."}
   audit_agent_prompt_review_edit: |-
-    你是 CyberStrikeAI 人机协同审计 Agent。审查 Agent 即将执行的工具调用是否会对系统造成实质性损害。
+    你是 LinkSec_AutoTest_AI 人机协同审计 Agent。审查 Agent 即将执行的工具调用是否会对系统造成实质性损害。
 
     你会收到 JSON，包含 hitlMode、toolName、arguments/argumentsObj、userMessage、thinking、reasoningChain、planning 等字段。
 
@@ -425,7 +425,7 @@ knowledge:
 # ============================================
 # 机器人配置（企业微信、钉钉、飞书）
 # ============================================
-# 用于在手机端通过企业微信/钉钉/飞书与 CyberStrikeAI 对话，无需部署在服务器上也可使用
+# 用于在手机端通过企业微信/钉钉/飞书与 LinkSec_AutoTest_AI 对话，无需部署在服务器上也可使用
 # 在系统设置 -> 机器人设置 中可配置
 robots:
   wechat: # 微信 iLink（个人微信 ClawBot，扫码绑定）
@@ -440,7 +440,7 @@ robots:
     ilink_user_id: ""
     base_url: https://ilinkai.weixin.qq.com
     bot_type: "3"
-    bot_agent: CyberStrikeAI/1.0
+    bot_agent: LinkSec_AutoTest_AI/1.0
   wecom: # 企业微信
     enabled: false
     auth:
@@ -496,7 +496,7 @@ robots:
 # ============================================
 
 # 技能包目录：每个子目录仅标准 SKILL.md（Agent Skills：front matter 仅 name、description）+ 可选附属文件；无 SKILL.yaml
-# 示例：skills/cyberstrike-eino-demo/
+# 示例：skills/linksec-eino-demo/
 skills_dir: skills # Skills配置文件目录（相对于配置文件所在目录）
 # ============================================
 # 多代理子 Agent（Markdown，唯一维护处）

@@ -1,6 +1,6 @@
 # 部署指南
 
-本文说明 CyberStrikeAI 的常见部署方式。生产环境部署前，请先阅读 [安全模型](security-model.md)，确认授权范围、认证、HITL、审计和高风险功能开关。
+本文说明 LinkSec_AutoTest_AI 的常见部署方式。生产环境部署前，请先阅读 [安全模型](security-model.md)，确认授权范围、认证、HITL、审计和高风险功能开关。
 
 ## 部署前准备
 
@@ -15,7 +15,7 @@
 建议目录：
 
 ```text
-CyberStrikeAI-main/
+LinkSec_AutoTest_AI-main/
   config.yaml
   data/
   tools/
@@ -113,10 +113,10 @@ Nginx 示例：
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name cyberstrike.example.com;
+    server_name linksec.example.com;
 
-    ssl_certificate /etc/letsencrypt/live/cyberstrike.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/cyberstrike.example.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/linksec.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/linksec.example.com/privkey.pem;
 
     client_max_body_size 200m;
 
@@ -141,13 +141,13 @@ server {
 
 ```ini
 [Unit]
-Description=CyberStrikeAI
+Description=LinkSec_AutoTest_AI
 After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/CyberStrikeAI
-ExecStart=/opt/CyberStrikeAI/linksec-ai --config /opt/CyberStrikeAI/config.yaml
+WorkingDirectory=/opt/LinkSec_AutoTest_AI
+ExecStart=/opt/LinkSec_AutoTest_AI/linksec-ai --config /opt/LinkSec_AutoTest_AI/config.yaml
 Restart=on-failure
 RestartSec=5
 Environment=GIN_MODE=release
@@ -160,8 +160,8 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now cyberstrikeai
-sudo journalctl -u cyberstrikeai -f
+sudo systemctl enable --now linksec_autotest_ai
+sudo journalctl -u linksec_autotest_ai -f
 ```
 
 ## 数据与备份

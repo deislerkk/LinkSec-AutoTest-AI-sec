@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "CyberStrikeAI",
+  "name": "LinkSec_AutoTest_AI",
   "version": "0.3.10",
-  "description": "Capture browser HTTP traffic and send to CyberStrikeAI for AI-assisted security testing.",
+  "description": "Capture browser HTTP traffic and send to LinkSec_AutoTest_AI for AI-assisted security testing.",
   "devtools_page": "devtools.html",
   "permissions": ["storage"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
@@ -11,7 +11,7 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "CyberStrikeAI"
+    "default_title": "LinkSec_AutoTest_AI"
   },
   "icons": {
     "16": "icons/icon16.png",

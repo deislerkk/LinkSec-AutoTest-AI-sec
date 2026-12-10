@@ -1,8 +1,8 @@
-# CyberStrikeAI Documentation
+# LinkSec_AutoTest_AI Documentation
 
 [中文](#中文文档) | [English](#english-documentation)
 
-CyberStrikeAI documentation is organized by user journey. Start with deployment, then move to the topic that matches your task.
+LinkSec_AutoTest_AI documentation is organized by user journey. Start with deployment, then move to the topic that matches your task.
 
 ## 中文文档
 

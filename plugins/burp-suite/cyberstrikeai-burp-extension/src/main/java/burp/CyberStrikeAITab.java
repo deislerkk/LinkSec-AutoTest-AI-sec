@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-final class CyberStrikeAITab implements ITab {
+final class LinkSec_AutoTest_AITab implements ITab {
     private final JPanel root = new JPanel(new BorderLayout());
 
     private final JTextField hostField = new JTextField("127.0.0.1");
@@ -41,7 +41,7 @@ final class CyberStrikeAITab implements ITab {
     private final JTextArea responseArea = new JTextArea();
     private final JTabbedPane rightTabs = new JTabbedPane();
 
-    private final CyberStrikeAIClient client = new CyberStrikeAIClient();
+    private final LinkSec_AutoTest_AIClient client = new LinkSec_AutoTest_AIClient();
     private final AtomicReference<String> tokenRef = new AtomicReference<>("");
     private final AtomicReference<Thread> validateThreadRef = new AtomicReference<>();
 
@@ -86,7 +86,7 @@ final class CyberStrikeAITab implements ITab {
         }
     }
 
-    CyberStrikeAITab() {
+    LinkSec_AutoTest_AITab() {
         root.add(buildConfigPanel(), BorderLayout.NORTH);
         root.add(buildMainPane(), BorderLayout.CENTER);
         wireActions();
@@ -109,7 +109,7 @@ final class CyberStrikeAITab implements ITab {
         row1.add(hostField);
         row1.add(new JLabel("Port"));
         row1.add(portField);
-        useHttpsBox.setToolTipText("Use https:// for CyberStrikeAI (self-signed certs are trusted automatically)");
+        useHttpsBox.setToolTipText("Use https:// for LinkSec_AutoTest_AI (self-signed certs are trusted automatically)");
         row1.add(useHttpsBox);
         row1.add(new JLabel("Password"));
         row1.add(passwordField);
@@ -419,7 +419,7 @@ final class CyberStrikeAITab implements ITab {
             log("Validating connection... (max ~10s; click Cancel or Stop to abort)");
             Thread worker = new Thread(() -> {
                 try {
-                    CyberStrikeAIClient.Config cfg = currentConfig();
+                    LinkSec_AutoTest_AIClient.Config cfg = currentConfig();
                     String token = client.loginAndValidate(cfg);
                     if (Thread.currentThread().isInterrupted()) {
                         return;
@@ -443,7 +443,7 @@ final class CyberStrikeAITab implements ITab {
                         validateButton.setEnabled(true);
                     });
                 }
-            }, "CyberStrikeAI-Validate");
+            }, "LinkSec_AutoTest_AI-Validate");
             validateThreadRef.set(worker);
             worker.start();
         });
@@ -516,7 +516,7 @@ final class CyberStrikeAITab implements ITab {
             stopButton.setEnabled(false);
             new Thread(() -> {
                 try {
-                    CyberStrikeAIClient.Config cfg = currentConfig();
+                    LinkSec_AutoTest_AIClient.Config cfg = currentConfig();
                     client.cancelByConversationId(cfg.baseUrl, token, convId);
                     appendProgressToRun(runId, "\n[info] Cancel requested.\n");
                     setRunStatus(runId, "cancelling");
@@ -525,7 +525,7 @@ final class CyberStrikeAITab implements ITab {
                 } finally {
                     SwingUtilities.invokeLater(() -> stopButton.setEnabled(true));
                 }
-            }, "CyberStrikeAI-Cancel").start();
+            }, "LinkSec_AutoTest_AI-Cancel").start();
         });
 
         searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -537,13 +537,13 @@ final class CyberStrikeAITab implements ITab {
         renderMarkdownBox.addActionListener(e -> refreshOutputView());
     }
 
-    CyberStrikeAIClient.Config currentConfig() {
+    LinkSec_AutoTest_AIClient.Config currentConfig() {
         String host = hostField.getText().trim();
         String port = portField.getText().trim();
         String password = new String(passwordField.getPassword());
         String scheme = useHttpsBox.isSelected() ? "https" : "http";
         String baseUrl = scheme + "://" + host + ":" + port;
-        return new CyberStrikeAIClient.Config(baseUrl, password);
+        return new LinkSec_AutoTest_AIClient.Config(baseUrl, password);
     }
 
     String getToken() {
@@ -840,7 +840,7 @@ final class CyberStrikeAITab implements ITab {
 
     @Override
     public String getTabCaption() {
-        return "CyberStrikeAI";
+        return "LinkSec_AutoTest_AI";
     }
 
     @Override

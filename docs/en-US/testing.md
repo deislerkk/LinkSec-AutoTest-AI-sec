@@ -2,7 +2,7 @@
 
 [中文](../zh-CN/testing.md)
 
-Testing CyberStrikeAI means more than running Go tests. Agent, MCP, HITL, C2, WebShell, and frontend streaming all have different failure modes.
+Testing LinkSec_AutoTest_AI means more than running Go tests. Agent, MCP, HITL, C2, WebShell, and frontend streaming all have different failure modes.
 
 ## Commands
 

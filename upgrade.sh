@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# CyberStrikeAI GitHub one-click upgrade script (Release/Tag)
+# LinkSec_AutoTest_AI GitHub one-click upgrade script (Release/Tag)
 #
 # Default preserves:
 # - config.yaml
@@ -23,7 +23,7 @@ KNOWLEDGE_BASE_DIR="$ROOT_DIR/knowledge_base"
 BACKUP_BASE_DIR="$ROOT_DIR/.upgrade-backup"
 UPGRADE_TMP_DIR=""
 
-GITHUB_REPO="Ed1s0nZ/CyberStrikeAI"
+GITHUB_REPO="deislerkk/LinkSec-AutoTest-AI-sec"
 
 TAG=""
 PRESERVE_VENV=1

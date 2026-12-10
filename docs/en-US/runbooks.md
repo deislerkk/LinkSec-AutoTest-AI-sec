@@ -28,7 +28,7 @@ After it is verified, decide whether to move to systemd plus reverse proxy for l
 1. Prepare directory:
 
 ```bash
-mkdir -p /opt/CyberStrikeAI
+mkdir -p /opt/LinkSec_AutoTest_AI
 ```
 
 2. Place binary and resources:

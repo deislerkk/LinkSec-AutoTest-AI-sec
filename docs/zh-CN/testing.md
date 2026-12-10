@@ -1,6 +1,6 @@
 # 测试指南
 
-CyberStrikeAI 的测试包括 Go 单测、配置验证、API 手测、MCP 工具验证和前端冒烟测试。
+LinkSec_AutoTest_AI 的测试包括 Go 单测、配置验证、API 手测、MCP 工具验证和前端冒烟测试。
 
 ## Go 单测
 

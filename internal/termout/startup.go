@@ -36,7 +36,7 @@ func PrintStartupWebUI(opts StartupWebUIOptions) {
 	url := fmt.Sprintf("%s://127.0.0.1:%d/", scheme, port)
 
 	s.BlankLine()
-	s.Println(s.Bold(s.Cyan("CYBERSTRIKE AI")) + s.Dim("  /  secure workspace"))
+	s.Println(s.Bold(s.Cyan("LINKSEC AI")) + s.Dim("  /  secure workspace"))
 	s.Println(s.Dim(strings.Repeat("─", 60)))
 	s.Println(s.Green("● ONLINE") + "   " + s.Bold(s.White(url)))
 	if opts.SelfSigned {

@@ -1,20 +1,20 @@
 <div align="center">
-  <img src="images/logo.png" alt="CyberStrikeAI Logo" width="200" >
+  <img src="images/logo.png" alt="LinkSec_AutoTest_AI Logo" width="200" >
 </div>
 
-# CyberStrikeAI
+# LinkSec_AutoTest_AI
 
 
 [中文](README_CN.md) | [English](README.md)
 
 **The system of action for AI-native cybersecurity—where intent becomes governed execution, evidence becomes operational memory, and every operation improves the next.**
 
-CyberStrikeAI connects planning, execution, human oversight, evidence, and replay in one auditable workspace. Built in Go, it combines Eino-powered agents, MCP-native tools, RAG knowledge, visual workflows, and attack-chain modeling and analysis for authorized security operations.
+LinkSec_AutoTest_AI connects planning, execution, human oversight, evidence, and replay in one auditable workspace. Built in Go, it combines Eino-powered agents, MCP-native tools, RAG knowledge, visual workflows, and attack-chain modeling and analysis for authorized security operations.
 
 **Start here:** [Quick start](#quick-start-one-command-deployment) · [Documentation](docs/en-US/README.md) · [Security hardening](docs/en-US/security-hardening.md)
 
 > [!IMPORTANT]
-> Use CyberStrikeAI only on systems you own or are explicitly authorized to test. For shared or production environments, review the [security model](docs/en-US/security-model.md) and [hardening guide](docs/en-US/security-hardening.md) before enabling high-risk tools, WebShell, or C2 capabilities.
+> Use LinkSec_AutoTest_AI only on systems you own or are explicitly authorized to test. For shared or production environments, review the [security model](docs/en-US/security-model.md) and [hardening guide](docs/en-US/security-hardening.md) before enabling high-risk tools, WebShell, or C2 capabilities.
 
 ## Interface & Integration Preview
 
@@ -148,20 +148,20 @@ CyberStrikeAI connects planning, execution, human oversight, evidence, and repla
 
 ## Plugins
 
-CyberStrikeAI includes optional integrations under `plugins/`.
+LinkSec_AutoTest_AI includes optional integrations under `plugins/`.
 
-- **Burp Suite extension**: `plugins/burp-suite/cyberstrikeai-burp-extension/`  
-  Build output: `plugins/burp-suite/cyberstrikeai-burp-extension/dist/cyberstrikeai-burp-extension.jar`  
-  Docs: `plugins/burp-suite/cyberstrikeai-burp-extension/README.md`
-- **Browser extension (Chrome / Edge)**: `plugins/browser-extension/cyberstrikeai-browser-extension/`  
-  Capture Network traffic in DevTools and send it to CyberStrikeAI for AI-assisted security testing—aligned with the Burp plugin.  
-  Install: `chrome://extensions/` → Load unpacked → F12 → **CyberStrikeAI** tab  
-  Package output: `plugins/browser-extension/cyberstrikeai-browser-extension/dist/cyberstrikeai-browser-extension.zip`  
-  Docs: `plugins/browser-extension/cyberstrikeai-browser-extension/README.md` / `README.zh-CN.md`
+- **Burp Suite extension**: `plugins/burp-suite/linksec_autotest_ai-burp-extension/`  
+  Build output: `plugins/burp-suite/linksec_autotest_ai-burp-extension/dist/linksec_autotest_ai-burp-extension.jar`  
+  Docs: `plugins/burp-suite/linksec_autotest_ai-burp-extension/README.md`
+- **Browser extension (Chrome / Edge)**: `plugins/browser-extension/linksec_autotest_ai-browser-extension/`  
+  Capture Network traffic in DevTools and send it to LinkSec_AutoTest_AI for AI-assisted security testing—aligned with the Burp plugin.  
+  Install: `chrome://extensions/` → Load unpacked → F12 → **LinkSec_AutoTest_AI** tab  
+  Package output: `plugins/browser-extension/linksec_autotest_ai-browser-extension/dist/linksec_autotest_ai-browser-extension.zip`  
+  Docs: `plugins/browser-extension/linksec_autotest_ai-browser-extension/README.md` / `README.zh-CN.md`
 
 ## Tool Overview
 
-CyberStrikeAI ships with 100+ curated tools covering the whole kill chain:
+LinkSec_AutoTest_AI ships with 100+ curated tools covering the whole kill chain:
 
 <details>
 <summary><strong>View the complete tool categories</strong></summary>
@@ -196,8 +196,8 @@ See [tools/README_EN.md](tools/README_EN.md) for tool definitions, customization
 
 **One-Command Deployment:**
 ```bash
-git clone https://github.com/Ed1s0nZ/CyberStrikeAI.git
-cd CyberStrikeAI
+git clone https://github.com/deislerkk/LinkSec-AutoTest-AI-sec.git
+cd LinkSec_AutoTest_AI
 chmod +x run.sh && ./run.sh
 ```
 
@@ -215,7 +215,7 @@ The `run.sh` script will automatically:
 2. Open that URL; the default HTTPS mode uses a local self-signed certificate, so accept the browser warning once.
 3. On a new installation, store the one-time `admin` password shown under `ADMIN SETUP REQUIRED`, sign in, and change it immediately.
 
-**Networking defaults:** `run.sh` starts the server with **`--https`** and the repo **`config.yaml`** (local self-signed TLS; better for many concurrent streams). Use **`./run.sh --http`** for plain HTTP. In production, set **`server.tls_cert_path`** / **`server.tls_key_path`** in **`config.yaml`** (see comments there). For manual runs, add **`--https`** or **`CYBERSTRIKE_HTTPS=1`**; if **`-config`** is wrong, the binary prints a short usage hint on stderr.
+**Networking defaults:** `run.sh` starts the server with **`--https`** and the repo **`config.yaml`** (local self-signed TLS; better for many concurrent streams). Use **`./run.sh --http`** for plain HTTP. In production, set **`server.tls_cert_path`** / **`server.tls_key_path`** in **`config.yaml`** (see comments there). For manual runs, add **`--https`** or **`LINKSEC_HTTPS=1`**; if **`-config`** is wrong, the binary prints a short usage hint on stderr.
 
 **First-Time Configuration:**
 1. **Configure AI channels** (required before first use)
@@ -268,7 +268,7 @@ If server logs show `client sent an HTTP request to an HTTPS server`, a client i
 
 ### Upgrade and Compatibility
 
-**CyberStrikeAI one-click upgrade:**
+**LinkSec_AutoTest_AI one-click upgrade:**
 1. (First time) enable the script: `chmod +x upgrade.sh`
 2. Upgrade with: `./upgrade.sh` (optional flags: `--tag vX.Y.Z`, `--no-venv`, `--yes`). Local `tools/`, `roles/`, and `skills/` are always preserved.
 3. The script will back up your `config.yaml` and `data/`, upgrade the code from GitHub Release, update `config.yaml`'s `version`, then restart the server.
@@ -317,13 +317,13 @@ ai:
 ## Project Layout
 
 ```
-CyberStrikeAI/
+LinkSec_AutoTest_AI/
 ├── cmd/                 # Server, MCP stdio entrypoints, tooling
 ├── internal/            # Agent, MCP core, handlers, C2 (`internal/c2`), security executor
 ├── web/                 # Static SPA + templates
 ├── tools/               # YAML tool recipes (100+ examples provided)
 ├── roles/               # Role configurations (12+ predefined security testing roles)
-├── skills/              # Agent Skills dirs (SKILL.md + optional files; demo: cyberstrike-eino-demo)
+├── skills/              # Agent Skills dirs (SKILL.md + optional files; demo: linksec-eino-demo)
 ├── agents/              # Multi-agent Markdown (orchestrator.md + sub-agent *.md)
 ├── docs/                # Topic docs (deployment, config, security, API, knowledge base, C2, WebShell, etc.)
 ├── images/              # Docs screenshots & diagrams
@@ -356,7 +356,7 @@ Build an attack chain for the latest engagement and export the node list with se
 
 <img src="./images/404StarLinkLogo.png" width="30%">
 
-CyberStrikeAI has joined [404Starlink](https://github.com/knownsec/404StarLink)
+LinkSec_AutoTest_AI has joined [404Starlink](https://github.com/knownsec/404StarLink)
 
 ## TCH Top-Ranked Intelligent Pentest Project  
 <div align="left">
@@ -376,7 +376,7 @@ CyberStrikeAI has joined [404Starlink](https://github.com/knownsec/404StarLink)
 <details>
 <summary><strong>WeChat group</strong></summary>
 
-<img src="./images/wechat-group-cyberstrikeai-qr.jpg" alt="CyberStrikeAI WeChat group QR code" width="280">
+<img src="./images/wechat-group-linksec_autotest_ai-qr.jpg" alt="LinkSec_AutoTest_AI WeChat group QR code" width="280">
 
 </details>
 
@@ -391,7 +391,7 @@ CyberStrikeAI has joined [404Starlink](https://github.com/knownsec/404StarLink)
 
 ## License
 
-CyberStrikeAI is licensed under the Apache License 2.0.  
+LinkSec_AutoTest_AI is licensed under the Apache License 2.0.  
 See the [LICENSE](LICENSE) file for details.
 
 ---
@@ -400,7 +400,7 @@ See the [LICENSE](LICENSE) file for details.
 
 **This tool is for educational and authorized testing purposes only!**
 
-CyberStrikeAI is a professional security testing platform designed to assist security researchers, penetration testers, and IT professionals in conducting security assessments and vulnerability research **with explicit authorization**.
+LinkSec_AutoTest_AI is a professional security testing platform designed to assist security researchers, penetration testers, and IT professionals in conducting security assessments and vulnerability research **with explicit authorization**.
 
 **By using this tool, you agree to:**
 - Use this tool only on systems where you have clear written authorization

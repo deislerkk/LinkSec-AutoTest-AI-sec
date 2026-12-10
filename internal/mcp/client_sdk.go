@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	clientName    = "CyberStrikeAI"
+	clientName    = "LinkSec_AutoTest_AI"
 	clientVersion = "1.0.0"
 )
 

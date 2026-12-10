@@ -14,9 +14,9 @@ final class SendOptionsDialog {
         final String instruction;
         final String projectId;
         final String role;
-        final CyberStrikeAIClient.AgentMode agentMode;
+        final LinkSec_AutoTest_AIClient.AgentMode agentMode;
 
-        Result(String instruction, String projectId, String role, CyberStrikeAIClient.AgentMode agentMode) {
+        Result(String instruction, String projectId, String role, LinkSec_AutoTest_AIClient.AgentMode agentMode) {
             this.instruction = instruction;
             this.projectId = projectId == null ? "" : projectId;
             this.role = role == null ? "" : role;
@@ -26,18 +26,18 @@ final class SendOptionsDialog {
 
     private static String lastProjectId = "";
     private static String lastRole = "";
-    private static CyberStrikeAIClient.AgentMode lastAgentMode = null;
+    private static LinkSec_AutoTest_AIClient.AgentMode lastAgentMode = null;
 
     static Result show(
             Component parent,
-            CyberStrikeAIClient client,
-            CyberStrikeAIClient.Config cfg,
+            LinkSec_AutoTest_AIClient client,
+            LinkSec_AutoTest_AIClient.Config cfg,
             String token,
             String defaultInstruction
     ) {
-        CyberStrikeAIClient.AgentMode defaultMode = lastAgentMode != null
+        LinkSec_AutoTest_AIClient.AgentMode defaultMode = lastAgentMode != null
                 ? lastAgentMode
-                : CyberStrikeAIClient.AgentMode.EINO_SINGLE;
+                : LinkSec_AutoTest_AIClient.AgentMode.EINO_SINGLE;
 
         JPanel panel = new JPanel(new BorderLayout(0, 10));
         panel.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 4));
@@ -48,22 +48,22 @@ final class SendOptionsDialog {
         gc.fill = GridBagConstraints.HORIZONTAL;
         gc.weighty = 0;
 
-        JComboBox<CyberStrikeAIClient.ProjectOption> projectBox = new JComboBox<>();
-        projectBox.addItem(new CyberStrikeAIClient.ProjectOption("", "加载中..."));
+        JComboBox<LinkSec_AutoTest_AIClient.ProjectOption> projectBox = new JComboBox<>();
+        projectBox.addItem(new LinkSec_AutoTest_AIClient.ProjectOption("", "加载中..."));
         projectBox.setEnabled(false);
 
-        JComboBox<CyberStrikeAIClient.RoleOption> roleBox = new JComboBox<>();
-        roleBox.addItem(new CyberStrikeAIClient.RoleOption("", "加载中..."));
+        JComboBox<LinkSec_AutoTest_AIClient.RoleOption> roleBox = new JComboBox<>();
+        roleBox.addItem(new LinkSec_AutoTest_AIClient.RoleOption("", "加载中..."));
         roleBox.setEnabled(false);
 
-        JComboBox<CyberStrikeAIClient.AgentMode> agentBox = new JComboBox<>(CyberStrikeAIClient.AgentMode.values());
+        JComboBox<LinkSec_AutoTest_AIClient.AgentMode> agentBox = new JComboBox<>(LinkSec_AutoTest_AIClient.AgentMode.values());
         agentBox.setSelectedItem(defaultMode);
         agentBox.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof CyberStrikeAIClient.AgentMode) {
-                    setText(((CyberStrikeAIClient.AgentMode) value).displayName);
+                if (value instanceof LinkSec_AutoTest_AIClient.AgentMode) {
+                    setText(((LinkSec_AutoTest_AIClient.AgentMode) value).displayName);
                 }
                 return this;
             }
@@ -110,30 +110,30 @@ final class SendOptionsDialog {
 
         Thread loader = new Thread(() -> {
             try {
-                List<CyberStrikeAIClient.ProjectOption> projects = client.fetchProjects(cfg, token);
-                List<CyberStrikeAIClient.RoleOption> roles = client.fetchRoles(cfg, token);
+                List<LinkSec_AutoTest_AIClient.ProjectOption> projects = client.fetchProjects(cfg, token);
+                List<LinkSec_AutoTest_AIClient.RoleOption> roles = client.fetchRoles(cfg, token);
                 SwingUtilities.invokeLater(() -> populateProjects(projectBox, projects, lastProjectId));
                 SwingUtilities.invokeLater(() -> populateRoles(roleBox, roles, lastRole));
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     projectBox.removeAllItems();
-                    projectBox.addItem(new CyberStrikeAIClient.ProjectOption("", "(加载失败)"));
+                    projectBox.addItem(new LinkSec_AutoTest_AIClient.ProjectOption("", "(加载失败)"));
                     projectBox.setEnabled(true);
                     roleBox.removeAllItems();
-                    roleBox.addItem(new CyberStrikeAIClient.RoleOption("", "默认"));
+                    roleBox.addItem(new LinkSec_AutoTest_AIClient.RoleOption("", "默认"));
                     roleBox.setEnabled(true);
                     JOptionPane.showMessageDialog(parent,
                             "加载项目/角色失败: " + ex.getMessage(),
-                            "CyberStrikeAI", JOptionPane.WARNING_MESSAGE);
+                            "LinkSec_AutoTest_AI", JOptionPane.WARNING_MESSAGE);
                 });
             }
-        }, "CyberStrikeAI-LoadCatalog");
+        }, "LinkSec_AutoTest_AI-LoadCatalog");
         loader.start();
 
         int result = JOptionPane.showConfirmDialog(
                 parent,
                 panel,
-                "发送到 CyberStrikeAI",
+                "发送到 LinkSec_AutoTest_AI",
                 JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE
         );
@@ -141,9 +141,9 @@ final class SendOptionsDialog {
             return null;
         }
 
-        CyberStrikeAIClient.ProjectOption project = (CyberStrikeAIClient.ProjectOption) projectBox.getSelectedItem();
-        CyberStrikeAIClient.RoleOption role = (CyberStrikeAIClient.RoleOption) roleBox.getSelectedItem();
-        CyberStrikeAIClient.AgentMode agentMode = (CyberStrikeAIClient.AgentMode) agentBox.getSelectedItem();
+        LinkSec_AutoTest_AIClient.ProjectOption project = (LinkSec_AutoTest_AIClient.ProjectOption) projectBox.getSelectedItem();
+        LinkSec_AutoTest_AIClient.RoleOption role = (LinkSec_AutoTest_AIClient.RoleOption) roleBox.getSelectedItem();
+        LinkSec_AutoTest_AIClient.AgentMode agentMode = (LinkSec_AutoTest_AIClient.AgentMode) agentBox.getSelectedItem();
         if (agentMode == null) {
             agentMode = defaultMode;
         }
@@ -162,32 +162,32 @@ final class SendOptionsDialog {
         return new Result(instruction, lastProjectId, lastRole, agentMode);
     }
 
-    private static void populateProjects(JComboBox<CyberStrikeAIClient.ProjectOption> box,
-                                         List<CyberStrikeAIClient.ProjectOption> items,
+    private static void populateProjects(JComboBox<LinkSec_AutoTest_AIClient.ProjectOption> box,
+                                         List<LinkSec_AutoTest_AIClient.ProjectOption> items,
                                          String selectId) {
         box.removeAllItems();
-        for (CyberStrikeAIClient.ProjectOption item : items) {
+        for (LinkSec_AutoTest_AIClient.ProjectOption item : items) {
             box.addItem(item);
         }
         selectComboById(box, selectId);
         box.setEnabled(true);
     }
 
-    private static void populateRoles(JComboBox<CyberStrikeAIClient.RoleOption> box,
-                                      List<CyberStrikeAIClient.RoleOption> items,
+    private static void populateRoles(JComboBox<LinkSec_AutoTest_AIClient.RoleOption> box,
+                                      List<LinkSec_AutoTest_AIClient.RoleOption> items,
                                       String selectName) {
         box.removeAllItems();
-        for (CyberStrikeAIClient.RoleOption item : items) {
+        for (LinkSec_AutoTest_AIClient.RoleOption item : items) {
             box.addItem(item);
         }
         selectComboByName(box, selectName);
         box.setEnabled(true);
     }
 
-    private static void selectComboById(JComboBox<CyberStrikeAIClient.ProjectOption> box, String id) {
+    private static void selectComboById(JComboBox<LinkSec_AutoTest_AIClient.ProjectOption> box, String id) {
         if (id == null) id = "";
         for (int i = 0; i < box.getItemCount(); i++) {
-            CyberStrikeAIClient.ProjectOption item = box.getItemAt(i);
+            LinkSec_AutoTest_AIClient.ProjectOption item = box.getItemAt(i);
             if (item != null && id.equals(item.id)) {
                 box.setSelectedIndex(i);
                 return;
@@ -196,10 +196,10 @@ final class SendOptionsDialog {
         box.setSelectedIndex(0);
     }
 
-    private static void selectComboByName(JComboBox<CyberStrikeAIClient.RoleOption> box, String name) {
+    private static void selectComboByName(JComboBox<LinkSec_AutoTest_AIClient.RoleOption> box, String name) {
         if (name == null) name = "";
         for (int i = 0; i < box.getItemCount(); i++) {
-            CyberStrikeAIClient.RoleOption item = box.getItemAt(i);
+            LinkSec_AutoTest_AIClient.RoleOption item = box.getItemAt(i);
             if (item != null && name.equals(item.name)) {
                 box.setSelectedIndex(i);
                 return;

@@ -1,6 +1,6 @@
 # 发布流程
 
-本文用于维护者或部署者发布、升级和回滚 CyberStrikeAI。
+本文用于维护者或部署者发布、升级和回滚 LinkSec_AutoTest_AI。
 
 ## 版本准备
 

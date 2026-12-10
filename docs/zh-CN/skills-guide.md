@@ -18,7 +18,7 @@ skills/
     SKILL.md
   ssrf-testing/
     SKILL.md
-  cyberstrike-eino-demo/
+  linksec-eino-demo/
     SKILL.md
     REFERENCE.md
     assets/

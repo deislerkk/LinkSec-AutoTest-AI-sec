@@ -77,7 +77,7 @@ hitl:
 
 ## 只启用知识库画像
 
-目标：把 CyberStrikeAI 作为知识增强助手，尽量关闭攻击面。
+目标：把 LinkSec_AutoTest_AI 作为知识增强助手，尽量关闭攻击面。
 
 ```yaml
 c2:

@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	PackageFormat = "cyberstrikeai.workflow-package"
+	PackageFormat = "linksec_autotest_ai.workflow-package"
 	FormatVersion = "1.0"
 )
 

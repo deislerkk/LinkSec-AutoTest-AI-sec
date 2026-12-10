@@ -2,7 +2,7 @@
 
 [中文](../zh-CN/api-reference.md)
 
-CyberStrikeAI exposes built-in OpenAPI docs:
+LinkSec_AutoTest_AI exposes built-in OpenAPI docs:
 
 ```text
 /api-docs

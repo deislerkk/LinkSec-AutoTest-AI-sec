@@ -1,8 +1,8 @@
-# CyberStrikeAI RBAC Administration Guide
+# LinkSec_AutoTest_AI RBAC Administration Guide
 
 [中文](../zh-CN/rbac.md)
 
-CyberStrikeAI can execute Agents, MCP tools, WebShell operations, C2 actions, and batch jobs. RBAC therefore applies beyond navigation visibility: it is enforced across HTTP APIs, resource queries, Agent contexts, built-in and external MCP tools, background jobs, and chatbot execution.
+LinkSec_AutoTest_AI can execute Agents, MCP tools, WebShell operations, C2 actions, and batch jobs. RBAC therefore applies beyond navigation visibility: it is enforced across HTTP APIs, resource queries, Agent contexts, built-in and external MCP tools, background jobs, and chatbot execution.
 
 ---
 

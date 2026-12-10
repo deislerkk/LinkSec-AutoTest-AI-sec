@@ -342,8 +342,8 @@ func TestExtractInfoCollectJSONObject(t *testing.T) {
 	}{
 		{
 			name: "plain json",
-			in:   `{"query":"title:\"CyberStrikeAI\"","warnings":[]}`,
-			want: `{"query":"title:\"CyberStrikeAI\"","warnings":[]}`,
+			in:   `{"query":"title:\"LinkSec_AutoTest_AI\"","warnings":[]}`,
+			want: `{"query":"title:\"LinkSec_AutoTest_AI\"","warnings":[]}`,
 		},
 		{
 			name: "fenced json",

@@ -464,7 +464,7 @@ func (s *Server) handleInitialize(msg *Message) *Message {
 			Sampling: map[string]interface{}{},
 		},
 		ServerInfo: ServerInfo{
-			Name:    "CyberStrikeAI",
+			Name:    "LinkSec_AutoTest_AI",
 			Version: "1.0.0",
 		},
 	}
