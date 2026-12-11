@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"reflect"
 	"strings"
 )
 
@@ -63,4 +64,65 @@ func ExpandConfigEnv(cfg *ExternalMCPServerConfig) {
 	for k, v := range cfg.Headers {
 		cfg.Headers[k] = expandEnvVar(v)
 	}
+}
+
+// ExpandSecretsEnv 展开主配置中敏感凭证字段的环境变量引用（${VAR} / ${VAR:-default}）。
+// 覆盖面与 handler 的脱敏面保持一致（config_mask.go）：ai.channels、openai、fofa、
+// zoomeye/quake/shodan、knowledge.embedding / retrieval.rerank、hitl.audit_model、
+// vision、robots 各平台 token/secret。目的（部署密钥排查报告）：部署可用环境变量
+// 注入 key，避免真实凭证落盘 config.yaml。
+func ExpandSecretsEnv(cfg *Config) {
+	if cfg == nil {
+		return
+	}
+	for id, ch := range cfg.AI.Channels {
+		ch.APIKey = expandEnvVar(ch.APIKey)
+		cfg.AI.Channels[id] = ch
+	}
+	cfg.OpenAI.APIKey = expandEnvVar(cfg.OpenAI.APIKey)
+	cfg.FOFA.APIKey = expandEnvVar(cfg.FOFA.APIKey)
+	cfg.ZoomEye.APIKey = expandEnvVar(cfg.ZoomEye.APIKey)
+	cfg.Quake.APIKey = expandEnvVar(cfg.Quake.APIKey)
+	cfg.Shodan.APIKey = expandEnvVar(cfg.Shodan.APIKey)
+	cfg.Knowledge.Embedding.APIKey = expandEnvVar(cfg.Knowledge.Embedding.APIKey)
+	cfg.Knowledge.Retrieval.Rerank.APIKey = expandEnvVar(cfg.Knowledge.Retrieval.Rerank.APIKey)
+	cfg.Hitl.AuditModel.APIKey = expandEnvVar(cfg.Hitl.AuditModel.APIKey)
+	cfg.Vision.APIKey = expandEnvVar(cfg.Vision.APIKey)
+	expandRobotSecrets(reflect.ValueOf(&cfg.Robots).Elem())
+}
+
+// expandRobotSecrets 递归展开 robots 结构中名字含 Token/Secret 的 string 字段
+// （Auth 授权子结构无凭证，跳过；与 handler 侧 maskSecretsReflect 字段规则一致）。
+func expandRobotSecrets(v reflect.Value) {
+	if v.Kind() != reflect.Struct {
+		return
+	}
+	t := v.Type()
+	for i := 0; i < v.NumField(); i++ {
+		f := t.Field(i)
+		if f.Name == "Auth" {
+			continue
+		}
+		fv := v.Field(i)
+		switch fv.Kind() {
+		case reflect.String:
+			if isSecretFieldName(f.Name) && fv.CanSet() {
+				fv.SetString(expandEnvVar(fv.String()))
+			}
+		case reflect.Struct:
+			expandRobotSecrets(fv)
+		}
+	}
+}
+
+// isSecretFieldName 与 handler.secretFieldName 同规则：字段名含 APIKey/BotToken/
+// AppToken/AppSecret/ClientSecret/VerifyToken/Secret 之一视为凭证。
+func isSecretFieldName(name string) bool {
+	return strings.Contains(name, "APIKey") ||
+		strings.Contains(name, "BotToken") ||
+		strings.Contains(name, "AppToken") ||
+		strings.Contains(name, "AppSecret") ||
+		strings.Contains(name, "ClientSecret") ||
+		strings.Contains(name, "VerifyToken") ||
+		strings.Contains(name, "Secret")
 }

@@ -1435,6 +1435,9 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 
+	// M2：敏感凭证支持 ${VAR} / ${VAR:-default} 环境变量注入（避免真实 key 落盘）
+	ExpandSecretsEnv(&cfg)
+
 	return &cfg, nil
 }
 
