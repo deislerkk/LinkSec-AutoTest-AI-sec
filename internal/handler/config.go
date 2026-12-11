@@ -369,7 +369,7 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 		),
 	}
 
-	c.JSON(http.StatusOK, GetConfigResponse{
+	resp := GetConfigResponse{
 		AI:         h.config.AI,
 		OpenAI:     h.config.OpenAI,
 		Vision:     h.config.Vision,
@@ -385,7 +385,9 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 		C2:         h.config.C2.Public(),
 		Robots:     h.config.Robots,
 		MultiAgent: multiPub,
-	})
+	}
+	maskGetConfigResponse(&resp)
+	c.JSON(http.StatusOK, resp)
 }
 
 // GetToolsResponse 获取工具列表响应（分页）
@@ -792,6 +794,9 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
+	// M1 脱敏闭环：把请求中「留空 / 回传掩码」的敏感字段回填为现值，防止保存把凭证清空或写入掩码。
+	h.preserveMaskedSecrets(&req)
 
 	// 更新OpenAI配置
 	if req.AI != nil {
