@@ -333,11 +333,6 @@ LinkSec_AutoTest_AI/
 构建最新一次测试的攻击链，只导出风险 >= 高的节点列表。
 ```
 
-## 404星链计划 
-<img src="./images/404StarLinkLogo.png" width="30%">
-
-LinkSec_AutoTest_AI 现已加入 [404星链计划](https://github.com/knownsec/404StarLink)
-
 ## TCH Top-Ranked Intelligent Pentest Project  
 <div align="left">
   <a href="https://zc.tencent.com/competition/competitionHackathon?code=cha004" target="_blank">
