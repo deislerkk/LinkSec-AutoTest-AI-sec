@@ -1,3 +1,10 @@
+// fillSecretInput 敏感凭证输入框统一填充：值留空（提交空 = 后端保持原值），
+// 用 placeholder 提示已配置状态；不把掩码回显进 value，防止掩码被原样提交或误改。
+function fillSecretInput(el, maskedValue) {
+    if (!el) return;
+    el.value = '';
+    el.placeholder = maskedValue ? '已配置（留空保持不变）' : '';
+}
 // 设置相关功能
 let currentConfig = null;
 let selectedAIChannelId = '';
@@ -772,13 +779,13 @@ async function loadConfig(loadTools = true, options = {}) {
         const fofa = currentConfig.fofa || {};
         const fofaKeyEl = document.getElementById('fofa-api-key');
         const fofaBaseUrlEl = document.getElementById('fofa-base-url');
-        if (fofaKeyEl) fofaKeyEl.value = fofa.api_key || '';
+        fillSecretInput(fofaKeyEl, fofa.api_key);
         if (fofaBaseUrlEl) fofaBaseUrlEl.value = fofa.base_url || '';
         ['zoomeye', 'quake', 'shodan'].forEach((name) => {
             const cfg = currentConfig[name] || {};
             const keyEl = document.getElementById(`${name}-api-key`);
             const baseUrlEl = document.getElementById(`${name}-base-url`);
-            if (keyEl) keyEl.value = cfg.api_key || '';
+            fillSecretInput(keyEl, cfg.api_key);
             if (baseUrlEl) baseUrlEl.value = cfg.base_url || '';
         });
 
@@ -798,7 +805,7 @@ async function loadConfig(loadTools = true, options = {}) {
         const hitlAuditBaseUrlEl = document.getElementById('hitl-audit-model-base-url');
         if (hitlAuditBaseUrlEl) hitlAuditBaseUrlEl.value = hitlAuditModel.base_url || '';
         const hitlAuditApiKeyEl = document.getElementById('hitl-audit-model-api-key');
-        if (hitlAuditApiKeyEl) hitlAuditApiKeyEl.value = hitlAuditModel.api_key || '';
+        fillSecretInput(hitlAuditApiKeyEl, hitlAuditModel.api_key);
         const hitlAuditModelNameEl = document.getElementById('hitl-audit-model-name');
         if (hitlAuditModelNameEl) hitlAuditModelNameEl.value = hitlAuditModel.model || '';
         const hitlRetentionEl = document.getElementById('hitl-retention-days');
@@ -939,7 +946,7 @@ async function loadConfig(loadTools = true, options = {}) {
             
             const embeddingApiKeyInput = document.getElementById('knowledge-embedding-api-key');
             if (embeddingApiKeyInput) {
-                embeddingApiKeyInput.value = knowledge.embedding?.api_key || '';
+                fillSecretInput(embeddingApiKeyInput, knowledge.embedding?.api_key);
             }
             
             // 检索配置
@@ -980,7 +987,7 @@ async function loadConfig(loadTools = true, options = {}) {
             }
             const rerankApiKeyInput = document.getElementById('knowledge-rerank-api-key');
             if (rerankApiKeyInput) {
-                rerankApiKeyInput.value = rr.api_key || '';
+                fillSecretInput(rerankApiKeyInput, rr.api_key);
             }
 
             const post = knowledge.retrieval?.post_retrieve || {};
@@ -1104,19 +1111,19 @@ async function loadConfig(loadTools = true, options = {}) {
         const dingtalkClientId = document.getElementById('robot-dingtalk-client-id');
         if (dingtalkClientId) dingtalkClientId.value = dingtalk.client_id || '';
         const dingtalkClientSecret = document.getElementById('robot-dingtalk-client-secret');
-        if (dingtalkClientSecret) dingtalkClientSecret.value = dingtalk.client_secret || '';
+        fillSecretInput(dingtalkClientSecret, dingtalk.client_secret);
         const larkEnabled = document.getElementById('robot-lark-enabled');
         if (larkEnabled) larkEnabled.checked = lark.enabled === true;
         const larkAppId = document.getElementById('robot-lark-app-id');
         if (larkAppId) larkAppId.value = lark.app_id || '';
         const larkAppSecret = document.getElementById('robot-lark-app-secret');
-        if (larkAppSecret) larkAppSecret.value = lark.app_secret || '';
+        fillSecretInput(larkAppSecret, lark.app_secret);
         const larkVerify = document.getElementById('robot-lark-verify-token');
         if (larkVerify) larkVerify.value = lark.verify_token || '';
         const telegramEnabled = document.getElementById('robot-telegram-enabled');
         if (telegramEnabled) telegramEnabled.checked = telegram.enabled === true;
         const telegramToken = document.getElementById('robot-telegram-bot-token');
-        if (telegramToken) telegramToken.value = telegram.bot_token || '';
+        fillSecretInput(telegramToken, telegram.bot_token);
         const telegramUsername = document.getElementById('robot-telegram-bot-username');
         if (telegramUsername) telegramUsername.value = telegram.bot_username || '';
         const telegramAllowGroup = document.getElementById('robot-telegram-allow-group');
@@ -1124,13 +1131,13 @@ async function loadConfig(loadTools = true, options = {}) {
         const slackEnabled = document.getElementById('robot-slack-enabled');
         if (slackEnabled) slackEnabled.checked = slack.enabled === true;
         const slackBotToken = document.getElementById('robot-slack-bot-token');
-        if (slackBotToken) slackBotToken.value = slack.bot_token || '';
+        fillSecretInput(slackBotToken, slack.bot_token);
         const slackAppToken = document.getElementById('robot-slack-app-token');
         if (slackAppToken) slackAppToken.value = slack.app_token || '';
         const discordEnabled = document.getElementById('robot-discord-enabled');
         if (discordEnabled) discordEnabled.checked = discord.enabled === true;
         const discordToken = document.getElementById('robot-discord-bot-token');
-        if (discordToken) discordToken.value = discord.bot_token || '';
+        fillSecretInput(discordToken, discord.bot_token);
         const discordAllowGuild = document.getElementById('robot-discord-allow-guild');
         if (discordAllowGuild) discordAllowGuild.checked = discord.allow_guild_messages === true;
         const qqEnabled = document.getElementById('robot-qq-enabled');
@@ -1138,7 +1145,7 @@ async function loadConfig(loadTools = true, options = {}) {
         const qqAppId = document.getElementById('robot-qq-app-id');
         if (qqAppId) qqAppId.value = qq.app_id || '';
         const qqSecret = document.getElementById('robot-qq-client-secret');
-        if (qqSecret) qqSecret.value = qq.client_secret || '';
+        fillSecretInput(qqSecret, qq.client_secret);
         const qqSandbox = document.getElementById('robot-qq-sandbox');
         if (qqSandbox) qqSandbox.checked = qq.sandbox === true;
         bindRobotManagerEvents();
@@ -2302,7 +2309,7 @@ function fillVisionConfigFromCurrent(v) {
         const el = document.getElementById(id);
         if (el) el.value = val != null && val !== '' ? String(val) : '';
     };
-    setVal('vision-api-key', v.api_key || '');
+    fillSecretInput(document.getElementById('vision-api-key'), v.api_key || '');
     setVal('vision-base-url', v.base_url || '');
     setVal('vision-model', v.model || '');
     setVal('vision-max-image-bytes', v.max_image_bytes || 5242880);
@@ -2551,7 +2558,7 @@ function ensureAIConfigShape(cfg) {
         channels[def] = {
             name: def === 'default' ? 'Default' : def,
             provider: oa.provider || 'openai',
-            api_key: oa.api_key || '',
+            api_key: '', // 留空：后端保存时保持原值（openai 段可能已被脱敏回显）
             base_url: oa.base_url || '',
             model: oa.model || '',
             max_total_tokens: oa.max_total_tokens || 120000,
@@ -2596,7 +2603,7 @@ function writeAIChannelToMainForm(id) {
         providerEl.value = provider;
     }
     const keyEl = document.getElementById('openai-api-key');
-    if (keyEl) keyEl.value = ch.api_key || '';
+    fillSecretInput(keyEl, ch.api_key);
     const baseEl = document.getElementById('openai-base-url');
     if (baseEl) baseEl.value = ch.base_url || '';
     const modelEl = document.getElementById('openai-model');

@@ -50,6 +50,7 @@ func maskGetConfigResponse(resp *GetConfigResponse) {
 	resp.Knowledge.Embedding.APIKey = MaskSecret(resp.Knowledge.Embedding.APIKey)
 	resp.Knowledge.Retrieval.Rerank.APIKey = MaskSecret(resp.Knowledge.Retrieval.Rerank.APIKey)
 	resp.Hitl.AuditModel.APIKey = MaskSecret(resp.Hitl.AuditModel.APIKey)
+	resp.Vision.APIKey = MaskSecret(resp.Vision.APIKey)
 	// Robots 各平台 token/secret（结构固定，反射按字段名规则统一处理）
 	maskSecretsReflect(reflect.ValueOf(&resp.Robots).Elem())
 }
@@ -128,6 +129,9 @@ func (h *ConfigHandler) preserveMaskedSecrets(req *UpdateConfigRequest) {
 	}
 	if req.Hitl != nil && sameAsMasked(req.Hitl.AuditModel.APIKey, h.config.Hitl.AuditModel.APIKey) {
 		req.Hitl.AuditModel.APIKey = h.config.Hitl.AuditModel.APIKey
+	}
+	if req.Vision != nil && sameAsMasked(req.Vision.APIKey, h.config.Vision.APIKey) {
+		req.Vision.APIKey = h.config.Vision.APIKey
 	}
 	if req.Robots != nil {
 		preserveSecretsReflect(reflect.ValueOf(req.Robots).Elem(), reflect.ValueOf(&h.config.Robots).Elem())

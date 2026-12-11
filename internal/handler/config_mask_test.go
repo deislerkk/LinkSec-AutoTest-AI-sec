@@ -24,6 +24,7 @@ const (
 	maskTestFOFAKey    = "fofa-live-secret-1234567890"
 	maskTestRerankKey  = "sk-rerank-live-1234567890"
 	maskTestAuditKey   = "sk-audit-live-1234567890"
+	maskTestVisionKey  = "sk-vision-live-1234567890ab"
 	maskTgBotToken     = "123456789:AAEtf-live-telegram-token-abcdef"
 	maskTestQQSecret   = "qq-live-client-secret-abcdef123456"
 )
@@ -47,6 +48,7 @@ func newMaskTestHandler(t *testing.T) (*ConfigHandler, string) {
 	cfg.FOFA = config.FofaConfig{APIKey: maskTestFOFAKey}
 	cfg.Knowledge.Retrieval.Rerank = config.RerankConfig{Model: "gte-rerank", APIKey: maskTestRerankKey}
 	cfg.Hitl.AuditModel = config.OpenAIConfig{APIKey: maskTestAuditKey, BaseURL: "https://api.deepseek.com/v1", Model: "deepseek-chat"}
+	cfg.Vision = config.VisionConfig{Enabled: false, APIKey: maskTestVisionKey, Model: "qwen-vl-max"}
 	cfg.Robots.Telegram = config.RobotTelegramConfig{Enabled: true, BotToken: maskTgBotToken}
 	cfg.Robots.Lark = config.RobotLarkConfig{AppID: "cli_x", AppSecret: "app-secret-live-12345678"}
 	cfg.Robots.QQ = config.RobotQQConfig{Enabled: false, ClientSecret: maskTestQQSecret}
@@ -67,7 +69,7 @@ func TestGetConfigMasksSecretFields(t *testing.T) {
 		t.Fatalf("GET /api/config = %d: %s", w.Code, w.Body.String())
 	}
 	body := w.Body.String()
-	for _, secret := range []string{maskTestAIKey, maskTestOpenAIKey, maskTestFOFAKey, maskTestRerankKey, maskTestAuditKey, maskTgBotToken, maskTestQQSecret} {
+	for _, secret := range []string{maskTestAIKey, maskTestOpenAIKey, maskTestFOFAKey, maskTestRerankKey, maskTestAuditKey, maskTestVisionKey, maskTgBotToken, maskTestQQSecret} {
 		if strings.Contains(body, secret) {
 			t.Errorf("GET /api/config 明文回显敏感值 %q —— 未脱敏", secret)
 		}
@@ -161,6 +163,14 @@ func TestUpdateConfigPreservesSecretOnEmptyOrMasked(t *testing.T) {
 	}
 	if got := h.config.Hitl.AuditModel.APIKey; got != maskTestAuditKey {
 		t.Errorf("hitl.audit_model.api_key 空值提交后被清成 %q", got)
+	}
+
+	// ⑦b Vision 段：空 → 保持
+	if code := put(t, `{"vision":{"enabled":false,"api_key":"","base_url":"","model":"qwen-vl-max"}}`); code != http.StatusOK {
+		t.Fatalf("PUT(vision) = %d", code)
+	}
+	if got := h.config.Vision.APIKey; got != maskTestVisionKey {
+		t.Errorf("vision.api_key 空值提交后被清成 %q", got)
 	}
 
 	// ⑧ Robots：telegram bot_token / qq client_secret 空 → 保持。
