@@ -187,6 +187,20 @@ func permissionForRequest(method, fullPath string) string {
 		return "openapi:read"
 	case strings.HasPrefix(path, "/fofa"):
 		return "fofa:execute"
+	// 预留功能域路由 → 权限映射（P1：Token 计量 / 源码审计 / 工具巡检 / 组件 / 审批 / 机器人）。
+	// 注意：/usage 前缀必须位于 /usage/tokens 精确匹配之后（本 switch 顺序匹配）。
+	case strings.HasPrefix(path, "/usage"):
+		return crudPermission(method, "usage")
+	case strings.HasPrefix(path, "/code-audit"):
+		return crudPermission(method, "codeaudit")
+	case strings.HasPrefix(path, "/tools"):
+		return crudPermission(method, "tools")
+	case strings.HasPrefix(path, "/components"):
+		return crudPermission(method, "component")
+	case strings.HasPrefix(path, "/approvals"):
+		return crudPermission(method, "approval")
+	case strings.HasPrefix(path, "/bots"):
+		return crudPermission(method, "bot")
 	default:
 		return ""
 	}

@@ -1026,6 +1026,28 @@ func setupRoutes(
 		protected.POST("/batch-tasks/:queueId/tasks", agentHandler.AddBatchTask)
 		protected.DELETE("/batch-tasks/:queueId/tasks/:taskId", agentHandler.DeleteBatchTask)
 
+		// 预留功能端点（P1）：Token 计量 / 源码审计 / 工具巡检 / 组件 / 审批 / 机器人。
+		// 路由与 RBAC 先行落地，统一 501（能力标签诚实）；实现时端点路径不变。
+		reserved := handler.NewReservedHandler()
+		protected.GET("/usage", reserved.Stub("token-metering", "用量读模型：区间合计、项目/模型/用途拆分、时间序列（契约见 project-token-usage/api.md）"))
+		protected.GET("/usage/entries", reserved.Stub("token-metering", "台账明细下钻：过滤 + 游标分页 + 保留信息"))
+		protected.GET("/usage/prices", reserved.Stub("token-metering", "单价表读取（所有登录角色）"))
+		protected.PUT("/usage/prices", reserved.Stub("token-metering", "单价表整体替换（仅管理员，审计留痕）"))
+		protected.POST("/code-audit/plan", reserved.Stub("code-audit", "自然语言需求 → 扫描计划"))
+		protected.POST("/code-audit/jobs", reserved.Stub("code-audit", "启动异步审计作业"))
+		protected.GET("/code-audit/jobs", reserved.Stub("code-audit", "审计作业列表"))
+		protected.GET("/code-audit/jobs/:id", reserved.Stub("code-audit", "审计作业详情 / 日志 / 发现"))
+		protected.GET("/tools/status", reserved.Stub("tools-inspection", "工具链健康度巡检（遍历工具配方）"))
+		protected.POST("/tools/repair-all", reserved.Stub("tools-inspection", "批量修复缺失工具"))
+		protected.GET("/components", reserved.Stub("components", "组件台账列表"))
+		protected.GET("/components/stats", reserved.Stub("components", "组件统计"))
+		protected.GET("/approvals", reserved.Stub("approvals", "审批单列表"))
+		protected.POST("/approvals/:id/approve", reserved.Stub("approvals", "审批通过（职责分离）"))
+		protected.POST("/approvals/:id/deny", reserved.Stub("approvals", "审批驳回"))
+		protected.GET("/bots/types", reserved.Stub("bots", "机器人支持类型"))
+		protected.GET("/bots/channels", reserved.Stub("bots", "机器人通道列表"))
+		protected.POST("/bots/channels", reserved.Stub("bots", "新增机器人通道"))
+
 		// 对话历史
 		protected.GET("/usage/tokens", conversationHandler.GetTokenUsageStats)
 		protected.POST("/conversations", conversationHandler.CreateConversation)

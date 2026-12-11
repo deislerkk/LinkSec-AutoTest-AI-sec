@@ -35,6 +35,7 @@
     <link rel="stylesheet" href="/static/css/chat-plan-progress.css?v=20260813-4">
     <link rel="stylesheet" href="/static/css/c2.css">
     <link rel="stylesheet" href="/static/vendor/xterm.css">
+    <link rel="stylesheet" href="/static/css/heroui-skin.css?v=20261211-1">
     <script src="/static/js/router.js?v=20260819-3"></script>
 </head>
 <body>
@@ -220,6 +221,17 @@
                             <span data-i18n="nav.hitl">人机协同</span>
                         </div>
                     </div>
+                    <!-- 审批中心（预留功能） -->
+                    <div class="nav-item" data-page="approvals">
+                        <div class="nav-item-content" data-title="审批中心" onclick="switchPage('approvals')" data-i18n="nav.approvals" data-i18n-attr="data-title" data-i18n-skip-text="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                                <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+                                <path d="m9 14 2 2 4-4"></path>
+                            </svg>
+                            <span data-i18n="nav.approvals">审批中心</span>
+                        </div>
+                    </div>
                     <div class="nav-section-label" role="presentation">
                         <span data-i18n="navGroups.operations">安全作业</span>
                     </div>
@@ -256,6 +268,17 @@
                             <span data-i18n="nav.vulnerabilities">漏洞管理</span>
                         </div>
                     </div>
+                    <!-- 组件管理（预留功能） -->
+                    <div class="nav-item" data-page="components">
+                        <div class="nav-item-content" data-title="组件管理" onclick="switchPage('components')" data-i18n="nav.components" data-i18n-attr="data-title" data-i18n-skip-text="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                            </svg>
+                            <span data-i18n="nav.components">组件管理</span>
+                        </div>
+                    </div>
                     <div class="nav-item" data-page="tasks">
                         <div class="nav-item-content" data-title="任务管理" onclick="switchPage('tasks')" data-i18n="nav.tasks" data-i18n-attr="data-title" data-i18n-skip-text="true">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -275,37 +298,27 @@
                             <span data-i18n="nav.workflows">工作流</span>
                         </div>
                     </div>
-                    <div class="nav-item" data-page="webshell">
-                        <div class="nav-item-content" data-title="WebShell管理" onclick="switchPage('webshell')" data-i18n="nav.webshell" data-i18n-attr="data-title" data-i18n-skip-text="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="4 17 10 11 4 5"></polyline>
-                                <line x1="12" y1="19" x2="20" y2="19"></line>
+                    <!-- 源码审计（预留功能，替换原 WebShell 管理入口；WebShell API 保留） -->
+                    <div class="nav-item" data-page="code-audit">
+                        <div class="nav-item-content" data-title="源码审计" onclick="switchPage('code-audit')" data-i18n="nav.codeAudit" data-i18n-attr="data-title" data-i18n-skip-text="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="16 18 22 12 16 6"></polyline>
+                                <polyline points="8 6 2 12 8 18"></polyline>
+                                <circle cx="12" cy="12" r="1"></circle>
                             </svg>
-                            <span data-i18n="nav.webshell">WebShell管理</span>
+                            <span data-i18n="nav.codeAudit">源码审计</span>
                         </div>
                     </div>
-                    <!-- C2 侧栏入口（带子菜单） -->
-                    <div class="nav-item nav-item-has-submenu" data-page="c2" id="nav-c2">
-                        <div class="nav-item-content" data-title="C2" onclick="window.toggleSubmenu('c2')" data-i18n="nav.c2" data-i18n-attr="data-title" data-i18n-skip-text="true">
+                    <!-- Token 计量（预留功能，替换原 C2 入口；C2 API 保留） -->
+                    <div class="nav-item" data-page="token-usage">
+                        <div class="nav-item-content" data-title="Token 计量" onclick="switchPage('token-usage')" data-i18n="nav.tokenUsage" data-i18n-attr="data-title" data-i18n-skip-text="true">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path>
-                                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path>
-                                <circle cx="12" cy="12" r="2"></circle>
-                                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path>
-                                <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19"></path>
+                                <path d="M3 3v18h18"></path>
+                                <rect x="7" y="12" width="3" height="6"></rect>
+                                <rect x="12" y="8" width="3" height="10"></rect>
+                                <rect x="17" y="5" width="3" height="13"></rect>
                             </svg>
-                            <span data-i18n="nav.c2">C2</span>
-                            <svg class="submenu-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                        <div class="nav-submenu" id="submenu-c2">
-                            <div class="nav-submenu-item" data-page="c2-listeners" onclick="switchPage('c2-listeners')" data-i18n="nav.c2Listeners">监听器</div>
-                            <div class="nav-submenu-item" data-page="c2-sessions" onclick="switchPage('c2-sessions')" data-i18n="nav.c2Sessions">会话</div>
-                            <div class="nav-submenu-item" data-page="c2-tasks" onclick="switchPage('c2-tasks')" data-i18n="nav.c2Tasks">任务</div>
-                            <div class="nav-submenu-item" data-page="c2-payloads" onclick="switchPage('c2-payloads')" data-i18n="nav.c2Payloads">Payload</div>
-                            <div class="nav-submenu-item" data-page="c2-events" onclick="switchPage('c2-events')" data-i18n="nav.c2Events">事件</div>
-                            <div class="nav-submenu-item" data-page="c2-profiles" onclick="switchPage('c2-profiles')" data-i18n="nav.c2Profiles">流量伪装</div>
+                            <span data-i18n="nav.tokenUsage">Token 计量</span>
                         </div>
                     </div>
                     <div class="nav-item" data-page="chat-files">
@@ -418,6 +431,15 @@
                             </div>
                         </div>
                     </div>
+                    <!-- 工具巡检（预留功能） -->
+                    <div class="nav-item" data-page="tools-inspect">
+                        <div class="nav-item-content" data-title="工具巡检" onclick="switchPage('tools-inspect')" data-i18n="nav.toolsInspect" data-i18n-attr="data-title" data-i18n-skip-text="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                            </svg>
+                            <span data-i18n="nav.toolsInspect">工具巡检</span>
+                        </div>
+                    </div>
                     <div class="nav-section-label" role="presentation">
                         <span data-i18n="navGroups.administration">平台管理</span>
                     </div>
@@ -443,6 +465,19 @@
                                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                             </svg>
                             <span data-i18n="nav.settings">系统设置</span>
+                        </div>
+                    </div>
+                    <!-- 机器人接入（预留功能） -->
+                    <div class="nav-item" data-page="bots">
+                        <div class="nav-item-content" data-title="机器人接入" onclick="switchPage('bots')" data-i18n="nav.bots" data-i18n-attr="data-title" data-i18n-skip-text="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                                <circle cx="12" cy="5" r="2"></circle>
+                                <path d="M12 7v4"></path>
+                                <path d="M8 16h.01"></path>
+                                <path d="M16 16h.01"></path>
+                            </svg>
+                            <span data-i18n="nav.bots">机器人接入</span>
                         </div>
                     </div>
                 </nav>
@@ -2868,6 +2903,118 @@
                         <div id="chat-files-pagination" class="chat-files-pagination pagination" hidden></div>
                     </div>
                 </div>
+
+                <!-- ══════════ 预留功能占位页（P1：后端端点已预留，统一 501，功能建设中） ══════════ -->
+
+                <!-- Token 计量页面 -->
+                <div id="page-token-usage" class="page">
+                    <div class="page-header">
+                        <h2 data-i18n="tokenUsage.title">Token 计量</h2>
+                    </div>
+                    <div class="page-content">
+                        <div class="reserved-feature-card">
+                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
+                            <p class="reserved-feature-desc" data-i18n="tokenUsage.reservedDesc">按项目维度归集模型调用的 Token 用量（输入 / 缓存命中 / 缓存写入 / 输出 / 推理 / 合计），按生效日期版本化的单价表派生金额，实测与估算分列。本页预留端点：</p>
+                            <ul class="reserved-feature-endpoints">
+                                <li>GET /api/usage</li>
+                                <li>GET /api/usage/entries</li>
+                                <li>GET /api/usage/prices</li>
+                                <li>PUT /api/usage/prices</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 源码审计页面 -->
+                <div id="page-code-audit" class="page">
+                    <div class="page-header">
+                        <h2 data-i18n="codeAudit.title">源码审计</h2>
+                    </div>
+                    <div class="page-content">
+                        <div class="reserved-feature-card">
+                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
+                            <p class="reserved-feature-desc" data-i18n="codeAudit.reservedDesc">自然语言需求驱动的源码审计：意图解析生成扫描计划，异步作业执行，可视化发现（严重度 / 类别 / 文件:行 / 修复建议）。本页预留端点：</p>
+                            <ul class="reserved-feature-endpoints">
+                                <li>POST /api/code-audit/plan</li>
+                                <li>POST /api/code-audit/jobs</li>
+                                <li>GET /api/code-audit/jobs</li>
+                                <li>GET /api/code-audit/jobs/:id</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 工具巡检页面 -->
+                <div id="page-tools-inspect" class="page">
+                    <div class="page-header">
+                        <h2 data-i18n="toolsInspect.title">工具巡检</h2>
+                    </div>
+                    <div class="page-content">
+                        <div class="reserved-feature-card">
+                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
+                            <p class="reserved-feature-desc" data-i18n="toolsInspect.reservedDesc">渗透工具链健康度巡检：遍历工具配方检测安装状态，生成修复命令，支持一键修复。本页预留端点：</p>
+                            <ul class="reserved-feature-endpoints">
+                                <li>GET /api/tools/status</li>
+                                <li>POST /api/tools/repair-all</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 组件管理页面 -->
+                <div id="page-components" class="page">
+                    <div class="page-header">
+                        <h2 data-i18n="componentsPage.title">组件管理</h2>
+                    </div>
+                    <div class="page-content">
+                        <div class="reserved-feature-card">
+                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
+                            <p class="reserved-feature-desc" data-i18n="componentsPage.reservedDesc">目标主机软件组件台账（Web 服务器 / 中间件 / 框架 / 数据库 / 库 / 操作系统），扫描指纹自动提取，与漏洞关联。本页预留端点：</p>
+                            <ul class="reserved-feature-endpoints">
+                                <li>GET /api/components</li>
+                                <li>GET /api/components/stats</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 审批中心页面 -->
+                <div id="page-approvals" class="page">
+                    <div class="page-header">
+                        <h2 data-i18n="approvalsPage.title">审批中心</h2>
+                    </div>
+                    <div class="page-content">
+                        <div class="reserved-feature-card">
+                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
+                            <p class="reserved-feature-desc" data-i18n="approvalsPage.reservedDesc">高危操作人机协同审批：审批单列表与决策（通过 / 驳回），职责分离与决策留痕。本页预留端点：</p>
+                            <ul class="reserved-feature-endpoints">
+                                <li>GET /api/approvals</li>
+                                <li>POST /api/approvals/:id/approve</li>
+                                <li>POST /api/approvals/:id/deny</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 机器人接入页面 -->
+                <div id="page-bots" class="page">
+                    <div class="page-header">
+                        <h2 data-i18n="botsPage.title">机器人接入</h2>
+                    </div>
+                    <div class="page-content">
+                        <div class="reserved-feature-card">
+                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
+                            <p class="reserved-feature-desc" data-i18n="botsPage.reservedDesc">机器人通道管理：支持类型与通道 CRUD，测试发送与群发通知。本页预留端点：</p>
+                            <ul class="reserved-feature-endpoints">
+                                <li>GET /api/bots/types</li>
+                                <li>GET /api/bots/channels</li>
+                                <li>POST /api/bots/channels</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ══════════ 预留功能占位页结束 ══════════ -->
 
                 <!-- 任务管理页面 -->
                 <div id="page-tasks" class="page">

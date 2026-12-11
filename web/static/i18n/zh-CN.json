@@ -4,6 +4,7 @@
     "enUS": "English"
   },
   "common": {
+    "reserved": "端点已预留 · 功能建设中",
     "ok": "确定",
     "cancel": "取消",
     "refresh": "刷新",
@@ -110,13 +111,43 @@
     "c2Payloads": "载荷",
     "c2Events": "事件",
     "c2Profiles": "流量伪装",
-    "platformRbac": "平台权限"
+    "platformRbac": "平台权限",
+    "tokenUsage": "Token 计量",
+    "codeAudit": "源码审计",
+    "toolsInspect": "工具巡检",
+    "components": "组件管理",
+    "approvals": "审批中心",
+    "bots": "机器人接入"
   },
   "navGroups": {
     "workbench": "工作台",
     "operations": "安全作业",
     "capabilities": "能力中心",
     "administration": "平台管理"
+  },
+  "tokenUsage": {
+    "title": "Token 计量",
+    "reservedDesc": "按项目维度归集模型调用的 Token 用量（输入 / 缓存命中 / 缓存写入 / 输出 / 推理 / 合计），按生效日期版本化的单价表派生金额，实测与估算分列。本页预留端点："
+  },
+  "codeAudit": {
+    "title": "源码审计",
+    "reservedDesc": "自然语言需求驱动的源码审计：意图解析生成扫描计划，异步作业执行，可视化发现（严重度 / 类别 / 文件:行 / 修复建议）。本页预留端点："
+  },
+  "toolsInspect": {
+    "title": "工具巡检",
+    "reservedDesc": "渗透工具链健康度巡检：遍历工具配方检测安装状态，生成修复命令，支持一键修复。本页预留端点："
+  },
+  "componentsPage": {
+    "title": "组件管理",
+    "reservedDesc": "目标主机软件组件台账（Web 服务器 / 中间件 / 框架 / 数据库 / 库 / 操作系统），扫描指纹自动提取，与漏洞关联。本页预留端点："
+  },
+  "approvalsPage": {
+    "title": "审批中心",
+    "reservedDesc": "高危操作人机协同审批：审批单列表与决策（通过 / 驳回），职责分离与决策留痕。本页预留端点："
+  },
+  "botsPage": {
+    "title": "机器人接入",
+    "reservedDesc": "机器人通道管理：支持类型与通道 CRUD，测试发送与群发通知。本页预留端点："
   },
   "dashboard": {
     "title": "仪表盘",

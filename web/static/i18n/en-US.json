@@ -4,6 +4,7 @@
     "enUS": "English"
   },
   "common": {
+    "reserved": "Endpoints reserved · under construction",
     "ok": "OK",
     "cancel": "Cancel",
     "refresh": "Refresh",
@@ -110,13 +111,43 @@
     "c2Payloads": "Payload",
     "c2Events": "Events",
     "c2Profiles": "Traffic profiles",
-    "platformRbac": "Platform Access"
+    "platformRbac": "Platform Access",
+    "tokenUsage": "Token Metering",
+    "codeAudit": "Code Audit",
+    "toolsInspect": "Tools",
+    "components": "Components",
+    "approvals": "Approvals",
+    "bots": "Bots"
   },
   "navGroups": {
     "workbench": "Workspace",
     "operations": "Security Operations",
     "capabilities": "Capabilities",
     "administration": "Administration"
+  },
+  "tokenUsage": {
+    "title": "Token Metering",
+    "reservedDesc": "Per-project token accounting for model calls (input / cache hit / cache write / output / reasoning / total), with cost derived from a date-versioned price table; measured and estimated reported separately. Reserved endpoints:"
+  },
+  "codeAudit": {
+    "title": "Source Code Audit",
+    "reservedDesc": "Natural-language driven source code audit: intent parsing generates a scan plan, async jobs execute, and findings are visualized (severity / category / file:line / remediation). Reserved endpoints:"
+  },
+  "toolsInspect": {
+    "title": "Tool Inspection",
+    "reservedDesc": "Penetration toolchain health inspection: checks installed tools from recipes, generates repair commands, and supports one-click repair. Reserved endpoints:"
+  },
+  "componentsPage": {
+    "title": "Components",
+    "reservedDesc": "Software component inventory for target hosts (web servers / middleware / frameworks / databases / libraries / OS), auto-extracted from scan fingerprints and linked to vulnerabilities. Reserved endpoints:"
+  },
+  "approvalsPage": {
+    "title": "Approvals",
+    "reservedDesc": "Human-in-the-loop approval for high-risk operations: approval list and decisions (approve / deny) with separation of duties and audit trail. Reserved endpoints:"
+  },
+  "botsPage": {
+    "title": "Bots",
+    "reservedDesc": "Bot channel management: supported types and channel CRUD, test send and broadcast notifications. Reserved endpoints:"
   },
   "dashboard": {
     "title": "Dashboard",
