@@ -64,12 +64,22 @@ const (
 
 // ProjectConfig 项目黑板（跨对话共享事实）配置。
 type ProjectConfig struct {
-	Enabled                 bool   `yaml:"enabled" json:"enabled"`
+	// Enabled 为 *bool：nil（未配置）默认开启——手写部署配置漏 project 段时不再
+	// 静默砍掉事实沉淀能力（见《项目黑板未启用问题报告》）；显式 false 保持关闭。
+	Enabled                 *bool  `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 	DefaultProjectID        string `yaml:"default_project_id,omitempty" json:"default_project_id,omitempty"` // 机器人/批量等无显式项目时绑定的默认项目
 	FactIndexMaxRunes       int    `yaml:"fact_index_max_runes,omitempty" json:"fact_index_max_runes,omitempty"`
 	FactIndexPathMaxRunes   int    `yaml:"fact_index_path_max_runes,omitempty" json:"fact_index_path_max_runes,omitempty"`
 	FactSummaryMaxRunes     int    `yaml:"fact_summary_max_runes,omitempty" json:"fact_summary_max_runes,omitempty"`
 	DefaultInjectDeprecated bool   `yaml:"default_inject_deprecated,omitempty" json:"default_inject_deprecated,omitempty"`
+}
+
+// EffectiveEnabled 项目黑板是否生效：未配置（nil）视为开启，显式 false 关闭。
+func (p ProjectConfig) EffectiveEnabled() bool {
+	if p.Enabled == nil {
+		return true
+	}
+	return *p.Enabled
 }
 
 // FactIndexMaxRunesEffective 自动注入黑板索引的最大 rune 数。
@@ -2109,3 +2119,6 @@ type RoleConfig struct {
 	WorkflowPolicy  string   `yaml:"workflow_policy,omitempty" json:"workflow_policy,omitempty"`   // auto | off；空且 workflow_id 非空时按 auto
 	Enabled         bool     `yaml:"enabled" json:"enabled"`                                       // 是否启用
 }
+
+// BoolPtr 返回 bool 指针（ProjectConfig.Enabled 等三态字段用）。
+func BoolPtr(b bool) *bool { return &b }

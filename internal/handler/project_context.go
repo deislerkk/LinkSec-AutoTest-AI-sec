@@ -49,7 +49,7 @@ func (h *AgentHandler) projectBlackboardBlock(conversationID string) string {
 	if h == nil || h.db == nil || h.config == nil {
 		return ""
 	}
-	if !h.config.Project.Enabled {
+	if !h.config.Project.EffectiveEnabled() {
 		return ""
 	}
 	conversationID = strings.TrimSpace(conversationID)

@@ -39,7 +39,7 @@ func textResult(msg string, isErr bool) *mcp.ToolResult {
 
 // registerProjectFactTools 注册项目黑板 MCP 工具。
 func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *config.Config, logger *zap.Logger) {
-	if db == nil || cfg == nil || !cfg.Project.Enabled {
+	if db == nil || cfg == nil || !cfg.Project.EffectiveEnabled() {
 		if logger != nil {
 			logger.Info("项目黑板工具未注册（未启用）")
 		}
