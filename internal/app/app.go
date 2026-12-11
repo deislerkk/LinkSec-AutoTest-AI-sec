@@ -80,6 +80,11 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		return nil, fmt.Errorf("初始化 Eino ADK: %w", err)
 	}
 
+	// M4：关键配置缺失显式告警（项目黑板/角色目录/模型通道），防手写部署配置静默损失能力
+	for _, warn := range config.StartupWarnings(cfg) {
+		log.Warn("配置告警: " + warn)
+	}
+
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 
