@@ -141,7 +141,7 @@ func TestBuildFactIndexBlock_includesHTMLMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	block, err := BuildFactIndexBlock(db, proj.ID, config.ProjectConfig{Enabled: true})
+	block, err := BuildFactIndexBlock(db, proj.ID, config.ProjectConfig{Enabled: config.BoolPtr(true)})
 	if err != nil {
 		t.Fatal(err)
 	}

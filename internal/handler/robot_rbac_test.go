@@ -21,7 +21,7 @@ func TestRobotUsersAreResourceIsolated(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	cfg := &config.Config{}
-	cfg.Project.Enabled = true
+	cfg.Project.Enabled = config.BoolPtr(true)
 	h := NewRobotHandler(cfg, db, nil, zap.NewNop())
 	if err := db.BootstrapRBAC("hash", security.PermissionCatalog); err != nil {
 		t.Fatal(err)

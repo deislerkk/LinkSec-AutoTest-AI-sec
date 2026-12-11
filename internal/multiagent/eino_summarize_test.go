@@ -519,7 +519,7 @@ func TestRefreshFactIndexInMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg := config.ProjectConfig{Enabled: true}
+	cfg := config.ProjectConfig{Enabled: config.BoolPtr(true)}
 	oldIndex, err := project.BuildFactIndexBlock(db, proj.ID, cfg)
 	if err != nil {
 		t.Fatal(err)
