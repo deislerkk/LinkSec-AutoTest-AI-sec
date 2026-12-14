@@ -382,6 +382,10 @@ func grantSystemRolePermissions(tx *sql.Tx, permissions map[string]string) error
 			key == "knowledge:write" || key == "knowledge:delete" ||
 			key == "workflow:write" || key == "workflow:delete" || key == "robot:write":
 			continue
+		case key == "usage:write":
+			// 价格表影响所有人看到的金额，仅管理员（api.md · 访问控制）。
+			// usage:read 保持 :read 分支，观察员可读。
+			continue
 		case strings.HasSuffix(key, ":read"):
 			for _, roleID := range []string{RBACSystemRoleOperator, RBACSystemRoleAuditor, RBACSystemRoleViewer} {
 				if _, err := tx.Exec(`INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, created_at) VALUES (?, ?, ?)`, roleID, key, now); err != nil {

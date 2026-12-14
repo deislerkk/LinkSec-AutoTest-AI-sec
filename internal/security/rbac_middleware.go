@@ -118,8 +118,6 @@ func permissionForRequest(method, fullPath string) string {
 		return "hitl:write"
 	case strings.HasPrefix(path, "/agent-loop"), strings.HasPrefix(path, "/batch-tasks"):
 		return crudPermission(method, "tasks")
-	case path == "/usage/tokens":
-		return "dashboard:read"
 	case strings.HasPrefix(path, "/conversations"), strings.HasPrefix(path, "/messages"), strings.HasPrefix(path, "/process-details"):
 		return crudPermission(method, "chat")
 	case strings.HasPrefix(path, "/groups"):
@@ -187,8 +185,8 @@ func permissionForRequest(method, fullPath string) string {
 		return "openapi:read"
 	case strings.HasPrefix(path, "/fofa"):
 		return "fofa:execute"
-	// 预留功能域路由 → 权限映射（P1：Token 计量 / 源码审计 / 工具巡检 / 组件 / 审批 / 机器人）。
-	// 注意：/usage 前缀必须位于 /usage/tokens 精确匹配之后（本 switch 顺序匹配）。
+	// 功能域路由 → 权限映射（Token 计量 / 源码审计 / 工具巡检 / 组件 / 审批 / 机器人）。
+	// v1.7.21：/usage/tokens 旧端点已删除，前缀分支不再有顺序约束。
 	case strings.HasPrefix(path, "/usage"):
 		return crudPermission(method, "usage")
 	case strings.HasPrefix(path, "/code-audit"):
