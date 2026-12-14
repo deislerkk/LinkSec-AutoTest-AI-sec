@@ -126,6 +126,11 @@ type Service struct {
 	priceMu    sync.RWMutex
 	priceTable PriceTable
 
+	// legacy 是「历史未归属」合计的内存快照：装配时先装载持久化的合计，
+	// 再把升级前的旧记录逐条折进来（legacy.go，Task 6），此后只读——写入
+	// 只发生在装配时的迁移里，读模型直接返回快照。
+	legacy Legacy
+
 	// seq 是进程内序号：同一时钟值下的多次记账仍保持 id 递增。
 	seq atomic.Uint64
 }
