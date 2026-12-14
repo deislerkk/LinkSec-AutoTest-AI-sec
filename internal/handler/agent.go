@@ -26,6 +26,7 @@ import (
 	"linksec-ai/internal/openai"
 	"linksec-ai/internal/reasoning"
 	"linksec-ai/internal/security"
+	"linksec-ai/internal/tokenmeter"
 
 	"github.com/gin-gonic/gin"
 	"github.com/robfig/cron/v3"
@@ -201,11 +202,19 @@ type AgentHandler struct {
 	hitlDefaultReviewerSaver HitlDefaultReviewerSaver
 	auditLLM                 *openai.Client
 	audit                    *audit.Service
+	// tokenMeter 是项目级 Token 计量（v1.7.21）：逐调用记账与归属强制的
+	// 运行侧出口。nil = 计量未装配（例如老测试构造），记账闭包自动跳过。
+	tokenMeter *tokenmeter.Service
 }
 
 // SetAudit wires platform audit logging.
 func (h *AgentHandler) SetAudit(s *audit.Service) {
 	h.audit = s
+}
+
+// SetTokenMeter 装配项目级 Token 计量（internal/app 启动时注入）。
+func (h *AgentHandler) SetTokenMeter(m *tokenmeter.Service) {
+	h.tokenMeter = m
 }
 
 // TaskManager 返回 Agent 任务管理器（供 MCP 监控页终止 Eino execute 等）。
@@ -756,9 +765,10 @@ func (h *AgentHandler) runRobotEinoSingleWithRetry(
 	assistantMessageID string,
 	taskStatus *string,
 ) (string, string, error) {
+	usageRecorder := h.robotUsageRecorder(conversationID, assistantMessageID, finalMessage, "eino_single")
 	resultMA, errMA := multiagent.RunEinoSingleChatModelAgent(
 		taskCtx, h.config, &h.config.MultiAgent, h.agent, h.db, h.logger,
-		conversationID, h.conversationProjectID(conversationID), finalMessage, history, roleTools, progressCallback, nil, h.agentSessionContextBlock(conversationID),
+		conversationID, h.conversationProjectID(conversationID), finalMessage, history, roleTools, progressCallback, nil, h.agentSessionContextBlock(conversationID), usageRecorder,
 	)
 	if errMA != nil {
 		*taskStatus = "failed"
@@ -776,10 +786,11 @@ func (h *AgentHandler) runRobotMultiAgentWithRetry(
 	assistantMessageID string,
 	taskStatus *string,
 ) (string, string, error) {
+	usageRecorder := h.robotUsageRecorder(conversationID, assistantMessageID, finalMessage, orchestration)
 	resultMA, errMA := multiagent.RunDeepAgent(
 		taskCtx, h.config, &h.config.MultiAgent, h.agent, h.db, h.logger,
 		conversationID, h.conversationProjectID(conversationID), finalMessage, history, roleTools, progressCallback,
-		h.agentsMarkdownDir, orchestration, nil, h.agentSessionContextBlock(conversationID),
+		h.agentsMarkdownDir, orchestration, nil, h.agentSessionContextBlock(conversationID), usageRecorder,
 	)
 	if errMA != nil {
 		*taskStatus = "failed"
@@ -819,6 +830,13 @@ func (h *AgentHandler) ProcessMessageForRobot(ctx context.Context, platform stri
 		if _, getErr := h.db.GetConversation(conversationID); getErr != nil || !h.db.UserCanAccessResource(ownerUserID, principal.ScopeFor("chat:write"), "conversation", conversationID) {
 			return "", "", fmt.Errorf("对话不存在")
 		}
+	}
+	// 归属强制（v1.7.21 决策①）：机器人会话同样必须绑定现有项目，
+	// 否则拒绝运行（运维需设置 config.project.default_project_id）。
+	if projID := h.conversationProjectID(conversationID); projID == "" {
+		return "", "", usageAttributionMissing()
+	} else if _, perr := h.db.GetProject(projID); perr != nil {
+		return "", "", usageAttributionNotFound(projID)
 	}
 
 	agentHistoryMessages, err := h.loadHistoryFromAgentTrace(conversationID)

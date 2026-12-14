@@ -17,13 +17,26 @@ type einoRunUsageSummary struct {
 }
 
 type einoRunUsageAccumulator struct {
-	mu      sync.Mutex
-	summary einoRunUsageSummary
-	emitted bool
+	mu       sync.Mutex
+	summary  einoRunUsageSummary
+	emitted  bool
+	recorder func(*schema.TokenUsage) // 每次成功累加的逐调用记账回调（可选）
 }
 
 func newEinoRunUsageAccumulator() *einoRunUsageAccumulator {
 	return &einoRunUsageAccumulator{}
+}
+
+// SetUsageRecorder 设置逐调用记账回调：每次有效 usage 被累加时同步触发
+// （tokenmeter.Record 是内存计数+落盘，非阻塞）。nil 或重复设置以最后
+// 一次为准；设置晚于部分 AddUsage 的调用不回补。
+func (a *einoRunUsageAccumulator) SetUsageRecorder(rec func(*schema.TokenUsage)) {
+	if a == nil {
+		return
+	}
+	a.mu.Lock()
+	a.recorder = rec
+	a.mu.Unlock()
 }
 
 func (a *einoRunUsageAccumulator) AddMessage(msg *schema.Message) bool {
@@ -45,6 +58,9 @@ func (a *einoRunUsageAccumulator) AddUsage(usage *schema.TokenUsage) bool {
 	a.summary.TotalTokens += usage.TotalTokens
 	a.summary.CachedTokens += usage.PromptTokenDetails.CachedTokens
 	a.summary.ReasoningTokens += usage.CompletionTokensDetails.ReasoningTokens
+	if a.recorder != nil {
+		a.recorder(usage)
+	}
 	return true
 }
 

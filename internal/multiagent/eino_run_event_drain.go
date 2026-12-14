@@ -10,6 +10,7 @@ import (
 	"linksec-ai/internal/einomcp"
 
 	"github.com/cloudwego/eino/adk"
+	"github.com/cloudwego/eino/schema"
 	"go.uber.org/zap"
 )
 
@@ -25,6 +26,8 @@ type einoRunEventDrainConfig struct {
 	StreamsMainAssistant func(agent string) bool
 	EinoRoleTag          func(agent string) string
 	MiddlewareConfig     *config.MultiAgentEinoMiddlewareConfig
+	// UsageRecorder 可选：逐调用记账回调，装配时注进 usage accumulator。
+	UsageRecorder func(*schema.TokenUsage)
 
 	FilesystemMonitorAgent  *agent.Agent
 	FilesystemMonitorRecord einomcp.ExecutionRecorder
@@ -85,6 +88,7 @@ func newEinoRunEventDrain(cfg einoRunEventDrainConfig) *einoRunEventDrain {
 	pendingToolCalls := newEinoPendingToolCalls(cfg.ConversationID, cfg.Progress)
 	stdoutSuppressor := newEinoExecuteStdoutSuppressor()
 	usage := newEinoRunUsageAccumulator()
+	usage.SetUsageRecorder(cfg.UsageRecorder)
 	toolResultEmitter := newEinoToolResultProgressEmitter(einoToolResultProgressEmitterConfig{
 		ConversationID:          cfg.ConversationID,
 		OrchestratorName:        cfg.OrchestratorName,

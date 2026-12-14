@@ -32,6 +32,7 @@ import (
 	"linksec-ai/internal/multiagent"
 	"linksec-ai/internal/robot"
 	"linksec-ai/internal/security"
+	"linksec-ai/internal/tokenmeter"
 	"linksec-ai/internal/skillpackage"
 
 	"github.com/gin-gonic/gin"
@@ -381,9 +382,28 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	markdownAgentsHandler.SetAudit(auditSvc)
 	log.Logger.Debug("多代理 Markdown 子 Agent 目录", zap.String("agentsDir", agentsDir))
 
+	// 项目级 Token 计量（v1.7.21）：唯一的用量出口。装配 SQLite Store
+	// （明细保留上限取模块默认 10,000）；旧 model_token_usage 表的存量在
+	// New 内经 legacy 迁移折入「历史未归属」。Projects 闭包为读模型提供
+	// 现有项目清单（补零行与已删除标注）。
+	tokenMeter := tokenmeter.New(database.NewTokenMeterStore(db, tokenmeter.DefaultMaxEntries), tokenmeter.Options{
+		Projects: func() []tokenmeter.ProjectRef {
+			projects, err := db.ListProjects("", "", 1000, 0)
+			if err != nil {
+				return nil
+			}
+			refs := make([]tokenmeter.ProjectRef, 0, len(projects))
+			for _, p := range projects {
+				refs = append(refs, tokenmeter.ProjectRef{ID: p.ID, Name: p.Name})
+			}
+			return refs
+		},
+	})
+
 	// 创建处理器
 	agentHandler := handler.NewAgentHandler(agent, db, cfg, log.Logger)
 	agentHandler.SetAudit(auditSvc)
+	agentHandler.SetTokenMeter(tokenMeter)
 	agentHandler.SetAgentsMarkdownDir(agentsDir)
 	// 如果知识库已启用，设置知识库管理器到AgentHandler以便记录检索日志
 	if knowledgeManager != nil {

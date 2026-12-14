@@ -110,6 +110,11 @@ func (h *AgentHandler) MultiAgentLoopStream(c *gin.Context) {
 
 	prep, err := h.prepareMultiAgentSession(&req, c, "multi_agent_stream")
 	if err != nil {
+		// 归属强制错误：还没写过任何 SSE 数据，按 400 JSON 直接返回。
+		if status, payload := usageErrorResponse(err); status != http.StatusInternalServerError {
+			c.JSON(status, payload)
+			return
+		}
 		sendEvent("error", err.Error(), nil)
 		sendEvent("done", "", nil)
 		return
@@ -268,6 +273,7 @@ func (h *AgentHandler) MultiAgentLoopStream(c *gin.Context) {
 			orch,
 			chatReasoningToClientIntent(req.Reasoning),
 			h.agentSessionContextBlock(conversationID),
+			buildUsageRecorder(h.tokenMeter, prep.UsageProjectID, prep.UsageActor, prep.AssistantMessageID, safeTruncateString(req.Message, 50), h.modelNameForRun(), orch),
 		)
 
 		if result != nil && len(result.MCPExecutionIDs) > 0 {
@@ -450,6 +456,10 @@ func (h *AgentHandler) MultiAgentLoop(c *gin.Context) {
 
 	prep, err := h.prepareMultiAgentSession(&req, c, "multi_agent")
 	if err != nil {
+		if status, payload := usageErrorResponse(err); status != http.StatusInternalServerError {
+			c.JSON(status, payload)
+			return
+		}
 		status, msg := multiAgentHTTPErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})
 		return
@@ -507,6 +517,7 @@ func (h *AgentHandler) MultiAgentLoop(c *gin.Context) {
 			strings.TrimSpace(req.Orchestration),
 			chatReasoningToClientIntent(req.Reasoning),
 			h.agentSessionContextBlock(prep.ConversationID),
+			buildUsageRecorder(h.tokenMeter, prep.UsageProjectID, prep.UsageActor, prep.AssistantMessageID, safeTruncateString(req.Message, 50), h.modelNameForRun(), strings.TrimSpace(req.Orchestration)),
 		)
 		if runErr != nil {
 			if shouldPersistEinoAgentTraceAfterRunError(baseCtx) {

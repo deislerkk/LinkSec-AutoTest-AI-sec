@@ -24,6 +24,11 @@ type multiAgentPrepared struct {
 	RoleTools          []string
 	AssistantMessageID string
 	UserMessageID      string
+	// UsageProjectID 是本次运行的用量归属项目（v1.7.21 归属强制已校验
+	// 非空且存在），逐调用记账闭包由此构造。
+	UsageProjectID string
+	// UsageActor 是本次运行记账的发起人（登录用户名或 anonymous）。
+	UsageActor string
 }
 
 func chatRequestAgentMode(req *ChatRequest, source string) string {
@@ -95,6 +100,26 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 	}
 	if err := h.db.SetConversationAgentMode(conversationID, chatRequestAgentMode(req, source)); err != nil {
 		h.logger.Warn("更新对话模式失败", zap.String("conversationId", conversationID), zap.String("source", source), zap.String("orchestration", req.Orchestration), zap.Error(err))
+	}
+
+	// 归属强制（v1.7.21 决策①）：对话必须绑定现有项目才允许运行 agent，
+	// 在加载历史/调用模型之前拒绝。新对话用 effectiveProjectID 的结果，
+	// 既有对话用其绑定项目（解除绑定后再次发消息即被拒，引导重新绑定）。
+	usageProjectID := projectID
+	if !createdNew {
+		if bound, err := h.db.GetConversationProjectID(conversationID); err == nil {
+			usageProjectID = strings.TrimSpace(bound)
+		}
+	}
+	if usageProjectID == "" {
+		return nil, usageAttributionMissing()
+	}
+	if _, err := h.db.GetProject(usageProjectID); err != nil {
+		return nil, usageAttributionNotFound(usageProjectID)
+	}
+	usageActor := "anonymous"
+	if hasSession {
+		usageActor = session.Username
 	}
 
 	agentHistoryMessages, err := h.loadHistoryFromAgentTrace(conversationID)
@@ -190,5 +215,7 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 		RoleTools:          roleTools,
 		AssistantMessageID: assistantMessageID,
 		UserMessageID:      userMessageID,
+		UsageProjectID:     usageProjectID,
+		UsageActor:         usageActor,
 	}, nil
 }

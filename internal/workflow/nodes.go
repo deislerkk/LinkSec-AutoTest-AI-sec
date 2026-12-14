@@ -147,6 +147,7 @@ func runAgentNode(ctx context.Context, args RunArgs, node graphNode, state *Work
 	agentProgress := workflowAgentProgress(args.Progress, state, node)
 	switch mode {
 	case "eino_single", "single", "chat":
+		// v1.7.21：工作流节点运行暂不入账（无对话归属语义，见 usage_attribution.go 盲区清单）。
 		result, err = multiagent.RunEinoSingleChatModelAgent(
 			ctx,
 			args.AppCfg,
@@ -162,8 +163,10 @@ func runAgentNode(ctx context.Context, args RunArgs, node graphNode, state *Work
 			agentProgress,
 			nil,
 			args.SystemPromptExtra,
+			nil,
 		)
 	default:
+		// v1.7.21：工作流节点运行暂不入账（无对话归属语义，见 usage_attribution.go 盲区清单）。
 		result, err = multiagent.RunDeepAgent(
 			ctx,
 			args.AppCfg,
@@ -181,6 +184,7 @@ func runAgentNode(ctx context.Context, args RunArgs, node graphNode, state *Work
 			mode,
 			nil,
 			args.SystemPromptExtra,
+			nil,
 		)
 	}
 	if err != nil {
