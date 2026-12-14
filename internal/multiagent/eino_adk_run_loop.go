@@ -254,7 +254,8 @@ func runEinoADKAgentLoop(ctx context.Context, args *einoADKRunLoopArgs, baseMsgs
 		MiddlewareConfig:        args.MiddlewareConfig,
 		FilesystemMonitorAgent:  args.FilesystemMonitorAgent,
 		FilesystemMonitorRecord: args.FilesystemMonitorRecord,
-		MCPExecutionBinder:      args.MCPExecutionBinder,
+		MCPExecutionBinder:       args.MCPExecutionBinder,
+		UsageRecorder:           args.UsageRecorder,
 	})
 	session := newEinoRunRuntimeSession(einoRunRuntimeSessionConfig{
 		Context:        ctx,
