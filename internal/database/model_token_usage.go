@@ -1,7 +1,6 @@
 package database
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -10,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 const modelTokenUsageEventType = "eino_usage_summary"
@@ -183,116 +181,8 @@ func usageInt64(v interface{}) int64 {
 	}
 }
 
-func (db *DB) maybeRecordModelTokenUsage(messageID, conversationID, processDetailID, eventType string, data interface{}) {
-	if db == nil || eventType != modelTokenUsageEventType {
-		return
-	}
-	usage, ok := modelTokenUsageFromProcessDetail(messageID, conversationID, processDetailID, data)
-	if !ok {
-		return
-	}
-	if err := db.UpsertModelTokenUsage(usage); err != nil && db.logger != nil {
-		db.logger.Warn("保存模型Token用量失败",
-			zap.String("processDetailId", processDetailID),
-			zap.String("conversationId", conversationID),
-			zap.Error(err))
-	}
-}
 
-// UpsertModelTokenUsage persists usage with process_detail_id idempotency.
-func (db *DB) UpsertModelTokenUsage(usage ModelTokenUsage) error {
-	if db == nil {
-		return fmt.Errorf("database is nil")
-	}
-	now := time.Now()
-	createdAt := usage.CreatedAt
-	if createdAt.IsZero() {
-		createdAt = now
-	}
-	if usage.ID == "" {
-		usage.ID = uuid.New().String()
-	}
-	var projectID sql.NullString
-	if err := db.QueryRow(`SELECT project_id FROM conversations WHERE id = ?`, usage.ConversationID).Scan(&projectID); err != nil && err != sql.ErrNoRows {
-		return fmt.Errorf("查询对话项目失败: %w", err)
-	}
-	projectValue := interface{}(nil)
-	if projectID.Valid && strings.TrimSpace(projectID.String) != "" {
-		projectValue = strings.TrimSpace(projectID.String)
-	}
-	_, err := db.Exec(`
-INSERT INTO model_token_usage (
-	id, process_detail_id, message_id, conversation_id, project_id,
-	source, orchestration, reason, model, model_calls,
-	prompt_tokens, completion_tokens, total_tokens, cached_tokens, reasoning_tokens,
-	created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(process_detail_id) DO UPDATE SET
-	message_id = excluded.message_id,
-	conversation_id = excluded.conversation_id,
-	project_id = excluded.project_id,
-	source = excluded.source,
-	orchestration = excluded.orchestration,
-	reason = excluded.reason,
-	model = excluded.model,
-	model_calls = excluded.model_calls,
-	prompt_tokens = excluded.prompt_tokens,
-	completion_tokens = excluded.completion_tokens,
-	total_tokens = excluded.total_tokens,
-	cached_tokens = excluded.cached_tokens,
-	reasoning_tokens = excluded.reasoning_tokens,
-	created_at = excluded.created_at,
-	updated_at = excluded.updated_at`,
-		usage.ID, usage.ProcessDetailID, usage.MessageID, usage.ConversationID, projectValue,
-		usage.Source, usage.Orchestration, usage.Reason, usage.Model, usage.ModelCalls,
-		usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens, usage.CachedTokens, usage.ReasoningTokens,
-		createdAt, now,
-	)
-	if err != nil {
-		return fmt.Errorf("写入模型Token用量失败: %w", err)
-	}
-	return nil
-}
 
-// BackfillModelTokenUsageFromProcessDetails makes existing timeline usage events queryable.
-func (db *DB) BackfillModelTokenUsageFromProcessDetails() error {
-	if db == nil {
-		return nil
-	}
-	rows, err := db.Query(`
-SELECT pd.id, pd.message_id, pd.conversation_id, pd.data, pd.created_at
-FROM process_details pd
-LEFT JOIN model_token_usage mtu ON mtu.process_detail_id = pd.id
-WHERE pd.event_type = ?
-	AND (mtu.id IS NULL OR mtu.created_at != pd.created_at)`, modelTokenUsageEventType)
-	if err != nil {
-		return fmt.Errorf("查询历史模型Token用量失败: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var processDetailID, messageID, conversationID string
-		var data sql.NullString
-		var createdAt string
-		if err := rows.Scan(&processDetailID, &messageID, &conversationID, &data, &createdAt); err != nil {
-			return fmt.Errorf("扫描历史模型Token用量失败: %w", err)
-		}
-		if !data.Valid {
-			continue
-		}
-		usage, ok := modelTokenUsageFromProcessDetail(messageID, conversationID, processDetailID, data.String)
-		if !ok {
-			continue
-		}
-		usage.CreatedAt = parseModelTokenUsageTime(createdAt)
-		if err := db.UpsertModelTokenUsage(usage); err != nil {
-			return err
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("遍历历史模型Token用量失败: %w", err)
-	}
-	return nil
-}
 
 func (db *DB) GetModelTokenUsageStats(filter ModelTokenUsageFilter) (*ModelTokenUsageStats, error) {
 	if db == nil {
