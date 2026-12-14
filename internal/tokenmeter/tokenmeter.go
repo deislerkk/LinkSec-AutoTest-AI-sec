@@ -117,20 +117,31 @@ type Service struct {
 	// 它派生，跨夜时刻的记账不会把明细与汇总记到两天。只在 mu 内读写。
 	at time.Time
 
-	// st 是持久化接缝：SQLite 生产实现 / 内存测试实现（Task 2 定义接口）。
+	// st 是持久化接缝：SQLite 生产实现 / 内存测试实现。
 	st Store
+
+	// priceMu 守护内存里的价格表快照与它的落盘写入：SetPrices 校验通过后
+	// 在写锁内整体替换，读侧（Prices、读模型、明细下钻）拿读锁看快照，
+	// 不会看到半新半旧的表。金额不落盘：查询时由当天的适用版本派生。
+	priceMu    sync.RWMutex
+	priceTable PriceTable
 
 	// seq 是进程内序号：同一时钟值下的多次记账仍保持 id 递增。
 	seq atomic.Uint64
 }
 
+// validDate 已在 prices.go 实现（parseDay 供 Task 4 复用）。
 // New 用给定存储装配台账。生产走 New(store, Options{Projects: …})；
-// 测试注入时钟与很小的 MaxEntries 驱动保留与淘汰。
+// 测试注入时钟与很小的 MaxEntries 驱动保留与淘汰。装配时装载持久化的
+// 价格表（损坏或缺失回落到初始空表，不挡启动）。
 func New(st Store, o Options) *Service {
 	if o.MaxEntries <= 0 {
 		o.MaxEntries = DefaultMaxEntries
 	}
-	return &Service{opts: o, st: st}
+	s := &Service{opts: o, st: st}
+	s.priceTable = PriceTable{Currency: DefaultCurrency}
+	s.loadPrices()
+	return s
 }
 
 // Record 实现 fire-and-forget 记账：每次成功的模型调用写一条台账明细。
