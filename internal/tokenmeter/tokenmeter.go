@@ -146,6 +146,8 @@ func New(st Store, o Options) *Service {
 	s := &Service{opts: o, st: st}
 	s.priceTable = PriceTable{Currency: DefaultCurrency}
 	s.loadPrices()
+	s.loadLegacy()
+	s.migrateLegacy()
 	return s
 }
 
