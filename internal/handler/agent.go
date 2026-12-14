@@ -817,8 +817,11 @@ func (h *AgentHandler) ProcessMessageForRobot(ctx context.Context, platform stri
 		}
 		meta := audit.ConversationCreateMeta(src)
 		meta.ProjectID = effectiveProjectID(h.config, "")
+		// v1.7.21 归属强制：机器人无权访问默认项目时明确报错而非静默清空——
+		// 清空会创建无项目对话并在运行前被 project_required 拒绝，文案还会
+		// 误导运维（问题恰恰出在权限而非缺配置）。
 		if meta.ProjectID != "" && (!principal.HasPermission("project:read") || !h.db.UserCanAccessResource(ownerUserID, principal.ScopeFor("project:read"), "project", meta.ProjectID)) {
-			meta.ProjectID = ""
+			return "", "", fmt.Errorf("机器人账号无权访问默认项目 %s：请为机器人授予 project:read 权限并将该项目加入其可访问范围，或更换 config.project.default_project_id", meta.ProjectID)
 		}
 		conv, createErr := h.db.CreateConversation(title, meta)
 		if createErr != nil {

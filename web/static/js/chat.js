@@ -2453,7 +2453,10 @@ async function sendMessage() {
         });
         
         if (!response.ok) {
-            throw new Error('请求失败: ' + response.status);
+            // v1.7.21：透出后端错误文案（如归属强制的 project_required 指引），
+            // 而不是把 400 压成一句「请求失败」。
+            const errBody = await response.json().catch(() => ({}));
+            throw new Error(errBody && errBody.error ? String(errBody.error) : ('请求失败: ' + response.status));
         }
 
         liveStreamState.conversationId = streamConversationId || null;

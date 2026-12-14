@@ -269,8 +269,10 @@ func (h *RobotHandler) getOrCreateConversation(platform, userID, title string, a
 		return "", false
 	}
 	meta.ProjectID = effectiveProjectID(h.config, "")
+	// v1.7.21 归属强制：无权访问默认项目时明确报错而非静默清空（同 agent.go）。
 	if meta.ProjectID != "" && (!access.Permissions["project:read"] || !h.db.UserCanAccessResource(ownerID, robotPrincipal(access).ScopeFor("project:read"), "project", meta.ProjectID)) {
-		meta.ProjectID = ""
+		h.logger.Warn("机器人账号无权访问默认项目，拒绝创建会话", zap.String("projectID", meta.ProjectID))
+		return "", false
 	}
 	conv, err := h.db.CreateConversation(t, meta)
 	if err != nil {

@@ -340,3 +340,29 @@ func TestReportModelListOnlyWithUsage(t *testing.T) {
 		t.Errorf("token 降序 glm-4.6 应第一，got %s", rep.Models[0].Model)
 	}
 }
+
+func TestReportClampsFutureToWhenFromOmitted(t *testing.T) {
+	// v1.7.21 评审修复：from 省略 + 远期 to 时，series 会从最早用量日枚举
+	// 到 to——未来日期没有用量，枚举全是零桶，构成 OOM 面。from 省略时把
+	// to 钳到今天（未来无用量，钳制不损失任何数据）。
+	s, _ := reportEnv(t)
+	seedUsage(s, time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local), "p1", KindAnalysis, "m", Usage{PromptTokens: 1, TotalTokens: 1})
+	rep, err := s.Report(Query{To: "2027-12-31"}) // 注入时钟的今天是 2026-12-10
+	if err != nil {
+		t.Fatalf("合法查询不应报错: %v", err)
+	}
+	if rep.To != "2026-12-10" {
+		t.Errorf("from 省略时远期 to 应钳到今天，got %s", rep.To)
+	}
+	if len(rep.Series) != 3 { // 12-08..12-10
+		t.Errorf("series 应从最早用量日到今天恰 3 桶，got %d", len(rep.Series))
+	}
+	// 显式 from 不钳（区间上限校验已约束跨度）。
+	rep2, err := s.Report(Query{From: "2026-12-08", To: "2026-12-12"})
+	if err != nil {
+		t.Fatalf("显式区间不应报错: %v", err)
+	}
+	if rep2.To != "2026-12-12" || len(rep2.Series) != 5 {
+		t.Errorf("显式 from 的 to 不应被钳制，got to=%s series=%d", rep2.To, len(rep2.Series))
+	}
+}

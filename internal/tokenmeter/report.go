@@ -146,6 +146,16 @@ func (s *Service) Report(q Query) (Report, error) {
 		// to 默认今天：注入时钟在服务端本地时区的当天。
 		to = s.now().In(time.Local).Format(DateLayout)
 	}
+	// 评审修复（OOM 面）：from 省略时钳掉远期 to。区间上限只约束显式 from
+	//（契约语义，「累计」不因历史久远被拒），但 series 要从最早用量日逐桶
+	// 枚举到 to——远期 to 会枚举出数百万个恒零桶。未来日期不可能有用量
+	//（记账时刻来自服务端时钟），钳到今天不损失任何数据；显式 from 不钳，
+	// 其跨度由区间上限约束。
+	if from == "" {
+		if today := s.now().In(time.Local).Format(DateLayout); to > today {
+			to = today
+		}
+	}
 	// to 缺省成今天之后再校验一次区间：validateDateRange 看到的是原始查询，
 	// 那时 to 还可能为空，from 晚于缺省 to 的请求在这里按 bad_range 拒绝。
 	if from > to {

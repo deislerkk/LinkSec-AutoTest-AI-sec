@@ -112,16 +112,10 @@ func (h *AttackChainHandler) GetAttackChain(c *gin.Context) {
 		return
 	}
 
-	// 归属强制（v1.7.21）：AI 生成前对话必须绑定现有项目。
-	projectID, ok := h.requireChainUsageProject(c, conversationID)
-	if !ok {
-		return
-	}
-
-	// 先尝试从数据库加载（如果已生成过）
+	// 先尝试从数据库加载（如果已生成过）——存量链读取不产生模型调用，
+	// 不受归属强制影响（契约原则：不产生模型调用的接口不受影响）。
 	openAIConfig := h.getOpenAIConfig()
 	builder := attackchain.NewBuilder(h.db, openAIConfig, h.logger)
-	builder.SetUsageContext(h.chainUsageRecorder(projectID, chainUsageActor(c), conversationID+"-chain"), projectID, chainUsageActor(c), conversationID+"-chain")
 	chain, err := builder.LoadChainFromDatabase(conversationID)
 	if err == nil && len(chain.Nodes) > 0 {
 		// 如果已存在，直接返回
@@ -154,9 +148,17 @@ func (h *AttackChainHandler) GetAttackChain(c *gin.Context) {
 
 	h.logger.Info("开始生成攻击链", zap.String("conversationId", conversationID))
 
+	// 归属强制（v1.7.21）：AI 生成前对话必须绑定现有项目（仅在真正要调用
+	// 模型时校验；上面的存量链直接返回）。
+	projectID, ok := h.requireChainUsageProject(c, conversationID)
+	if !ok {
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
+	builder.SetUsageContext(h.chainUsageRecorder(projectID, chainUsageActor(c), conversationID+"-chain"), projectID, chainUsageActor(c), conversationID+"-chain")
 	chain, err = builder.BuildChainFromConversation(ctx, conversationID)
 	if err != nil {
 		h.logger.Error("生成攻击链失败", zap.String("conversationId", conversationID), zap.Error(err))
