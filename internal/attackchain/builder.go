@@ -15,6 +15,7 @@ import (
 	"linksec-ai/internal/config"
 	"linksec-ai/internal/database"
 	"linksec-ai/internal/openai"
+	"linksec-ai/internal/tokenmeter"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -28,6 +29,22 @@ type Builder struct {
 	openAIConfig *config.OpenAIConfig
 	tokenCounter agent.TokenCounter
 	maxTokens    int // 最大tokens限制，默认100000
+
+	// v1.7.21 用量记账上下文：由 handler 在每次构建前注入（归属只来自
+	// 本次请求的对话绑定项目，不回退不推导）。
+	usageRecorder func(tokenmeter.Entry)
+	usageProjectID string
+	usageActor     string
+	usageRunID     string
+}
+
+// SetUsageContext 注入本次攻击链 AI 分析的记账上下文（handler 调用）。
+// rec 为 nil 或 projectID 为空时不记账。
+func (b *Builder) SetUsageContext(rec func(tokenmeter.Entry), projectID, actor, runID string) {
+	b.usageRecorder = rec
+	b.usageProjectID = strings.TrimSpace(projectID)
+	b.usageActor = actor
+	b.usageRunID = runID
 }
 
 // Node 攻击链节点（使用database包的类型）
@@ -840,6 +857,8 @@ func (b *Builder) callAIForChainGeneration(ctx context.Context, prompt string) (
 				Content string `json:"content"`
 			} `json:"message"`
 		} `json:"choices"`
+		// v1.7.21：保留 usage 原文，成功后记账（chain_analysis）。
+		Usage json.RawMessage `json:"usage"`
 	}
 
 	if b.openAIClient == nil {
@@ -860,6 +879,14 @@ func (b *Builder) callAIForChainGeneration(ctx context.Context, prompt string) (
 
 	if len(apiResponse.Choices) == 0 {
 		return "", fmt.Errorf("API未返回有效响应")
+	}
+
+	// 成功调用后记账（失败调用不记账，ADR-0007 语义）：usage 缺失时
+	// 无法归属本次消耗，跳过并留日志（不估算——攻击链没有估算路径）。
+	if u, ok := parseChatCompletionUsage(apiResponse.Usage); ok {
+		RecordChainUsage(b.usageRecorder, b.usageProjectID, b.usageActor, b.usageRunID, b.openAIConfig.Model, u)
+	} else {
+		b.logger.Warn("攻击链 AI 分析响应缺少 usage，未记账")
 	}
 
 	content := strings.TrimSpace(apiResponse.Choices[0].Message.Content)
