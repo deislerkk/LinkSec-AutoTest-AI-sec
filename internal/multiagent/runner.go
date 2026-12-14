@@ -79,6 +79,7 @@ func RunDeepAgent(
 	orchestrationOverride string,
 	reasoningClient *reasoning.ClientIntent,
 	systemPromptExtra string,
+	usageRecorder func(*schema.TokenUsage),
 ) (*RunResult, error) {
 	if appCfg == nil || ma == nil || ag == nil {
 		return nil, fmt.Errorf("multiagent: 配置或 Agent 为空")
@@ -614,6 +615,7 @@ func RunDeepAgent(
 	}
 
 	return runEinoADKAgentLoop(ctx, &einoADKRunLoopArgs{
+		UsageRecorder: usageRecorder,
 		OrchMode:             orchMode,
 		OrchestratorName:     orchestratorName,
 		ConversationID:       conversationID,

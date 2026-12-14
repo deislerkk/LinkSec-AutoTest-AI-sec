@@ -1350,7 +1350,9 @@ func (db *DB) AddProcessDetailWithID(messageID, conversationID, eventType, messa
 		return "", fmt.Errorf("添加过程详情失败: %w", err)
 	}
 
-	db.maybeRecordModelTokenUsage(messageID, conversationID, id, eventType, data)
+	// v1.7.21：用量记账改由 tokenmeter 逐调用归属项目（见 internal/tokenmeter）。
+	// 旧的 eino_usage_summary → model_token_usage 实时钩子与启动回填已拆除，
+	// 存量数据由 tokenmeter 装配时的 legacy 迁移折叠为「历史未归属」。
 
 	return id, nil
 }

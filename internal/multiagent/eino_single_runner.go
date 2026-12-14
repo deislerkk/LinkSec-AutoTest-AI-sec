@@ -38,6 +38,7 @@ func RunEinoSingleChatModelAgent(
 	progress func(eventType, message string, data interface{}),
 	reasoningClient *reasoning.ClientIntent,
 	systemPromptExtra string,
+	usageRecorder func(*schema.TokenUsage),
 ) (*RunResult, error) {
 	if appCfg == nil || ag == nil {
 		return nil, fmt.Errorf("eino single: 配置或 Agent 为空")
@@ -203,6 +204,7 @@ func RunEinoSingleChatModelAgent(
 	}
 
 	return runEinoADKAgentLoop(ctx, &einoADKRunLoopArgs{
+		UsageRecorder: usageRecorder,
 		OrchMode:             "eino_single",
 		OrchestratorName:     einoSingleAgentName,
 		ConversationID:       conversationID,

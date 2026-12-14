@@ -162,7 +162,7 @@ async function refreshDashboard() {
             fetchJson(dashboardProjectScopedUrl('/api/c2/tasks?page=1&page_size=1')),
             fetchJson('/api/projects/dashboard-summary?fact_limit=10'),
             selectedSeverityStatus ? fetchJson('/api/vulnerabilities/stats?status=' + encodeURIComponent(selectedSeverityStatus)) : Promise.resolve(null),
-            fetchJson(dashboardProjectScopedUrl('/api/usage/tokens?days=7&limit=5'))
+            fetchJson(dashboardProjectScopedUrl('/api/usage?from=' + usageRangeFrom() + '&to=' + usageRangeTo()))
         ]);
 
         // 如果在 await 期间 controller 已被 abort，说明又有新刷新启动了，丢弃本次结果
@@ -707,16 +707,32 @@ function setKpiRateBadge(id, rate, failedCount) {
     }
 }
 
+// v1.7.21：Token 用量改读 /api/usage 读模型（旧 /api/usage/tokens 已下线）。
+function usageRangeTo() { return localDateStr(0); }
+function usageRangeFrom() { return localDateStr(-6); }
+
+function localDateStr(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+}
+
 function renderDashboardTokenUsage(res) {
-    const summary = res && res.summary ? res.summary : null;
-    if (!summary) {
+    const measured = res && res.totals && res.totals.measured ? res.totals.measured : null;
+    if (!measured) {
         setEl('dashboard-kpi-token-usage', '-');
         setKpiSubText('dashboard-kpi-token-sub-text', '-');
         return;
     }
-    const total = Number(summary.totalTokens || 0);
-    const calls = Number(summary.modelCalls || 0);
-    const today = res && res.today ? Number(res.today.totalTokens || 0) : 0;
+    const total = Number(measured.total_tokens || 0);
+    const calls = Number(measured.calls || 0);
+    // 今日 = series 末桶（to=今天，按天分桶）。
+    let today = 0;
+    const series = Array.isArray(res.series) ? res.series : [];
+    const last = series.length > 0 ? series[series.length - 1] : null;
+    if (last && last.measured) today = Number(last.measured.total_tokens || 0);
     if (!Number.isFinite(total) || total <= 0) {
         setEl('dashboard-kpi-token-usage', '0');
         setKpiSubText('dashboard-kpi-token-sub-text', dt('dashboard.noTokenUsageYet', null, '暂无用量'));

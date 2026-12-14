@@ -5,10 +5,9 @@ import (
 	"testing"
 )
 
-// TestReservedFeaturePermissions P1 预留功能域的路由 → 权限映射。
-// 覆盖六个新前缀（usage / code-audit / tools / components / approvals / bots）
-// 的读写分权，以及关键的顺序回归：/usage/tokens 必须仍然映射 dashboard:read，
-// 不能被新加的 /usage 前缀分支吃掉（switch 顺序匹配）。
+// TestReservedFeaturePermissions 功能域的路由 → 权限映射。
+// 覆盖六个前缀（usage / code-audit / tools / components / approvals / bots）
+// 的读写分权。v1.7.21：旧 /usage/tokens 端点已删除，不再有顺序回归。
 func TestReservedFeaturePermissions(t *testing.T) {
 	cases := []struct {
 		method string
@@ -32,9 +31,8 @@ func TestReservedFeaturePermissions(t *testing.T) {
 		{http.MethodGet, "/api/bots/types", "bot:read"},
 		{http.MethodPost, "/api/bots/channels", "bot:write"},
 
-		// 顺序回归：既有端点不受新前缀影响
-		{http.MethodGet, "/api/usage/tokens", "dashboard:read"},
-		{http.MethodGet, "/api/conversations/c1/token-usage", "chat:read"},
+		// v1.7.21：/usage/tokens 与 /conversations/:id/token-usage 已下线；
+		// /usage 前缀现在整体映射 usage:*。
 
 		// 既有域不受影响（抽样）
 		{http.MethodGet, "/api/c2/listeners", "c2:read"},

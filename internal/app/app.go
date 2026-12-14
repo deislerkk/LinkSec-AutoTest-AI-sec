@@ -32,6 +32,7 @@ import (
 	"linksec-ai/internal/multiagent"
 	"linksec-ai/internal/robot"
 	"linksec-ai/internal/security"
+	"linksec-ai/internal/tokenmeter"
 	"linksec-ai/internal/skillpackage"
 
 	"github.com/gin-gonic/gin"
@@ -381,9 +382,28 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	markdownAgentsHandler.SetAudit(auditSvc)
 	log.Logger.Debug("多代理 Markdown 子 Agent 目录", zap.String("agentsDir", agentsDir))
 
+	// 项目级 Token 计量（v1.7.21）：唯一的用量出口。装配 SQLite Store
+	// （明细保留上限取模块默认 10,000）；旧 model_token_usage 表的存量在
+	// New 内经 legacy 迁移折入「历史未归属」。Projects 闭包为读模型提供
+	// 现有项目清单（补零行与已删除标注）。
+	tokenMeter := tokenmeter.New(database.NewTokenMeterStore(db, tokenmeter.DefaultMaxEntries), tokenmeter.Options{
+		Projects: func() []tokenmeter.ProjectRef {
+			projects, err := db.ListProjects("", "", 1000, 0)
+			if err != nil {
+				return nil
+			}
+			refs := make([]tokenmeter.ProjectRef, 0, len(projects))
+			for _, p := range projects {
+				refs = append(refs, tokenmeter.ProjectRef{ID: p.ID, Name: p.Name})
+			}
+			return refs
+		},
+	})
+
 	// 创建处理器
 	agentHandler := handler.NewAgentHandler(agent, db, cfg, log.Logger)
 	agentHandler.SetAudit(auditSvc)
+	agentHandler.SetTokenMeter(tokenMeter)
 	agentHandler.SetAgentsMarkdownDir(agentsDir)
 	// 如果知识库已启用，设置知识库管理器到AgentHandler以便记录检索日志
 	if knowledgeManager != nil {
@@ -400,6 +420,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	authHandler := handler.NewAuthHandler(authManager, cfg, configPath, log.Logger)
 	authHandler.SetAudit(auditSvc)
 	attackChainHandler := handler.NewAttackChainHandler(db, &cfg.OpenAI, log.Logger)
+	attackChainHandler.SetTokenMeter(tokenMeter)
+	usageHandler := handler.NewUsageHandler(tokenMeter, log.Logger)
+	usageHandler.SetAudit(auditSvc)
 	vulnerabilityHandler := handler.NewVulnerabilityHandler(db, log.Logger)
 	assetHandler := handler.NewAssetHandler(db, log.Logger)
 	projectHandler := handler.NewProjectHandler(db, log.Logger)
@@ -576,6 +599,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		configHandler,
 		externalMCPHandler,
 		attackChainHandler,
+		usageHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
 		assetHandler,
@@ -879,6 +903,7 @@ func setupRoutes(
 	configHandler *handler.ConfigHandler,
 	externalMCPHandler *handler.ExternalMCPHandler,
 	attackChainHandler *handler.AttackChainHandler,
+	usageHandler *handler.UsageHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
 	assetHandler *handler.AssetHandler,
@@ -1034,10 +1059,11 @@ func setupRoutes(
 		// 预留功能端点（P1）：Token 计量 / 源码审计 / 工具巡检 / 组件 / 审批 / 机器人。
 		// 路由与 RBAC 先行落地，统一 501（能力标签诚实）；实现时端点路径不变。
 		reserved := handler.NewReservedHandler()
-		protected.GET("/usage", reserved.Stub("token-metering", "用量读模型：区间合计、项目/模型/用途拆分、时间序列（契约见 project-token-usage/api.md）"))
-		protected.GET("/usage/entries", reserved.Stub("token-metering", "台账明细下钻：过滤 + 游标分页 + 保留信息"))
-		protected.GET("/usage/prices", reserved.Stub("token-metering", "单价表读取（所有登录角色）"))
-		protected.PUT("/usage/prices", reserved.Stub("token-metering", "单价表整体替换（仅管理员，审计留痕）"))
+		// 项目级 Token 计量（v1.7.21 已实现，契约 project-token-usage/api.md）。
+		protected.GET("/usage", usageHandler.UsageReport)
+		protected.GET("/usage/entries", usageHandler.UsageEntries)
+		protected.GET("/usage/prices", usageHandler.UsageGetPrices)
+		protected.PUT("/usage/prices", usageHandler.UsagePutPrices)
 		protected.POST("/code-audit/plan", reserved.Stub("code-audit", "自然语言需求 → 扫描计划"))
 		protected.POST("/code-audit/jobs", reserved.Stub("code-audit", "启动异步审计作业"))
 		protected.GET("/code-audit/jobs", reserved.Stub("code-audit", "审计作业列表"))
@@ -1054,11 +1080,9 @@ func setupRoutes(
 		protected.POST("/bots/channels", reserved.Stub("bots", "新增机器人通道"))
 
 		// 对话历史
-		protected.GET("/usage/tokens", conversationHandler.GetTokenUsageStats)
 		protected.POST("/conversations", conversationHandler.CreateConversation)
 		protected.GET("/conversations", conversationHandler.ListConversations)
 		protected.GET("/conversations/:id", conversationHandler.GetConversation)
-		protected.GET("/conversations/:id/token-usage", conversationHandler.GetConversationTokenUsageStats)
 		protected.GET("/conversations/:id/plan-tasks", conversationHandler.GetConversationPlanTasks)
 		protected.GET("/messages/:id/process-details", conversationHandler.GetMessageProcessDetails)
 		protected.GET("/process-details/:id", conversationHandler.GetProcessDetail)

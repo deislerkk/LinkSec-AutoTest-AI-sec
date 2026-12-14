@@ -119,9 +119,13 @@ func TestRBACResourcePickerRequiresWritePermission(t *testing.T) {
 	}
 }
 
-func TestRBACMiddlewareMapsTokenUsageStatsToDashboardRead(t *testing.T) {
-	if got := permissionForRequest(http.MethodGet, "/api/usage/tokens"); got != "dashboard:read" {
-		t.Fatalf("token usage permission = %q, want dashboard:read", got)
+func TestRBACMiddlewareMapsUsageEndpointsToUsagePermissions(t *testing.T) {
+	// v1.7.21：/usage/tokens 旧端点已下线，/usage 前缀整体映射 usage:*。
+	if got := permissionForRequest(http.MethodGet, "/api/usage"); got != "usage:read" {
+		t.Fatalf("usage report permission = %q, want usage:read", got)
+	}
+	if got := permissionForRequest(http.MethodPut, "/api/usage/prices"); got != "usage:write" {
+		t.Fatalf("usage prices write permission = %q, want usage:write", got)
 	}
 }
 

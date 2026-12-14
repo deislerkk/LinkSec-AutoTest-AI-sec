@@ -24,6 +24,11 @@ type multiAgentPrepared struct {
 	RoleTools          []string
 	AssistantMessageID string
 	UserMessageID      string
+	// UsageProjectID 是本次运行的用量归属项目（v1.7.21 归属强制已校验
+	// 非空且存在），逐调用记账闭包由此构造。
+	UsageProjectID string
+	// UsageActor 是本次运行记账的发起人（登录用户名或 anonymous）。
+	UsageActor string
 }
 
 func chatRequestAgentMode(req *ChatRequest, source string) string {
@@ -57,6 +62,35 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 	if webshellID != "" && (!session.Permissions["webshell:write"] || !canAccess("webshell", webshellID)) {
 		return nil, fmt.Errorf("无权访问该 WebShell 连接")
 	}
+	// 归属强制（v1.7.21 决策①）：对话必须绑定现有项目才允许运行 agent，
+	// 在创建对话/加载历史/调用模型之前拒绝——被拒请求不留孤儿对话。
+	// 新对话用 effectiveProjectID 的结果，既有对话用其绑定项目（解除绑定
+	// 后再次发消息即被拒，引导重新绑定）。
+	usageActor := "anonymous"
+	if hasSession {
+		usageActor = session.Username
+	}
+	usageProjectID := projectID
+	if conversationID != "" {
+		if _, err := h.db.GetConversation(conversationID); err != nil {
+			return nil, fmt.Errorf("对话不存在")
+		}
+		if !canAccess("conversation", conversationID) {
+			return nil, fmt.Errorf("无权访问该对话")
+		}
+		if bound, err := h.db.GetConversationProjectID(conversationID); err == nil {
+			usageProjectID = strings.TrimSpace(bound)
+		} else {
+			usageProjectID = ""
+		}
+	}
+	if usageProjectID == "" {
+		return nil, usageAttributionMissing()
+	}
+	if _, err := h.db.GetProject(usageProjectID); err != nil {
+		return nil, usageAttributionNotFound(usageProjectID)
+	}
+
 	createdNew := false
 	if conversationID == "" {
 		title := safeTruncateString(req.Message, 50)
@@ -81,13 +115,6 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 		if hasSession {
 			_ = h.db.SetResourceOwner("conversation", conversationID, session.UserID)
 			_ = h.db.AssignResourceToUser(session.UserID, "conversation", conversationID)
-		}
-	} else {
-		if _, err := h.db.GetConversation(conversationID); err != nil {
-			return nil, fmt.Errorf("对话不存在")
-		}
-		if !canAccess("conversation", conversationID) {
-			return nil, fmt.Errorf("无权访问该对话")
 		}
 	}
 	if err := h.db.SetConversationRoleName(conversationID, req.Role); err != nil {
@@ -190,5 +217,7 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 		RoleTools:          roleTools,
 		AssistantMessageID: assistantMessageID,
 		UserMessageID:      userMessageID,
+		UsageProjectID:     usageProjectID,
+		UsageActor:         usageActor,
 	}, nil
 }

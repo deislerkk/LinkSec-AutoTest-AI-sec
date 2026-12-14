@@ -130,6 +130,17 @@ func (h *AgentHandler) executeOneBatchSubTask(queueID string, queue *BatchTaskQu
 	_ = h.db.SetResourceOwner("conversation", conversationID, access.User.ID)
 	_ = h.db.AssignResourceToUser(access.User.ID, "conversation", conversationID)
 
+	// 归属强制（v1.7.21 决策①）：批任务会话必须绑定现有项目，否则该任务
+	// 失败（不中断整队列）。运维需设置 config.project.default_project_id
+	// 或为队列显式指定项目。
+	if projID := h.conversationProjectID(conversationID); projID == "" {
+		h.batchTaskManager.UpdateTaskStatus(queueID, task.ID, BatchTaskStatusFailed, "", usageAttributionMissing().Error())
+		return
+	} else if _, perr := h.db.GetProject(projID); perr != nil {
+		h.batchTaskManager.UpdateTaskStatus(queueID, task.ID, BatchTaskStatusFailed, "", usageAttributionNotFound(projID).Error())
+		return
+	}
+
 	h.batchTaskManager.UpdateTaskStatusWithConversationID(queueID, task.ID, BatchTaskStatusRunning, "", "", conversationID)
 
 	finalMessage := task.Message
@@ -246,14 +257,20 @@ func (h *AgentHandler) executeOneBatchSubTask(queueID string, queue *BatchTaskQu
 
 	var resultMA *multiagent.RunResult
 	var runErr error
+	batchUsageRecorder := h.robotUsageRecorder(conversationID, assistantMessageID, finalMessage, func() string {
+		if useBatchMulti {
+			return batchOrch
+		}
+		return "eino_single"
+	}())
 	switch {
 	case useBatchMulti:
-		resultMA, runErr = multiagent.RunDeepAgent(taskCtx, h.config, &h.config.MultiAgent, h.agent, h.db, h.logger, conversationID, h.conversationProjectID(conversationID), finalMessage, []agent.ChatMessage{}, roleTools, progressCallback, h.agentsMarkdownDir, batchOrch, nil, h.agentSessionContextBlock(conversationID))
+		resultMA, runErr = multiagent.RunDeepAgent(taskCtx, h.config, &h.config.MultiAgent, h.agent, h.db, h.logger, conversationID, h.conversationProjectID(conversationID), finalMessage, []agent.ChatMessage{}, roleTools, progressCallback, h.agentsMarkdownDir, batchOrch, nil, h.agentSessionContextBlock(conversationID), batchUsageRecorder)
 	default:
 		if h.config == nil {
 			runErr = fmt.Errorf("服务器配置未加载")
 		} else {
-			resultMA, runErr = multiagent.RunEinoSingleChatModelAgent(taskCtx, h.config, &h.config.MultiAgent, h.agent, h.db, h.logger, conversationID, h.conversationProjectID(conversationID), finalMessage, []agent.ChatMessage{}, roleTools, progressCallback, nil, h.agentSessionContextBlock(conversationID))
+			resultMA, runErr = multiagent.RunEinoSingleChatModelAgent(taskCtx, h.config, &h.config.MultiAgent, h.agent, h.db, h.logger, conversationID, h.conversationProjectID(conversationID), finalMessage, []agent.ChatMessage{}, roleTools, progressCallback, nil, h.agentSessionContextBlock(conversationID), batchUsageRecorder)
 		}
 	}
 

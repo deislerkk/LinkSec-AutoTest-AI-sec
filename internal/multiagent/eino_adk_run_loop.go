@@ -150,6 +150,11 @@ type einoADKRunLoopArgs struct {
 	ModelName        string
 	MiddlewareConfig *config.MultiAgentEinoMiddlewareConfig
 
+	// UsageRecorder 可选：每次成功模型调用的逐调用记账回调（v1.7.21 项目级
+	// Token 计量）。handler 在 prep 层构造闭包（项目/发起人/运行标识已定），
+	// drain 装配时注进 accumulator；nil = 不记账。
+	UsageRecorder func(*schema.TokenUsage)
+
 	// TurnLoopInterruptTimeout 仅供测试/特殊运行时覆盖；0 使用 EinoTurnLoopRuntime 默认值。
 	TurnLoopInterruptTimeout time.Duration
 }

@@ -93,6 +93,12 @@ func (h *AgentHandler) EinoSingleAgentLoopStream(c *gin.Context) {
 
 	prep, err := h.prepareMultiAgentSession(&req, c, "eino_agent_stream")
 	if err != nil {
+		// 归属强制错误（project_required / project_not_found）：此时还没写过
+		// 任何 SSE 数据（仅设置了响应头，未 Write），按 400 JSON 直接返回。
+		if status, payload := usageErrorResponse(err); status != http.StatusInternalServerError {
+			c.JSON(status, payload)
+			return
+		}
 		sendEvent("error", err.Error(), nil)
 		sendEvent("done", "", nil)
 		return
@@ -253,6 +259,7 @@ func (h *AgentHandler) EinoSingleAgentLoopStream(c *gin.Context) {
 			progressCallback,
 			chatReasoningToClientIntent(req.Reasoning),
 			h.agentSessionContextBlock(conversationID),
+			buildUsageRecorder(h.tokenMeter, prep.UsageProjectID, prep.UsageActor, prep.AssistantMessageID, safeTruncateString(req.Message, 50), h.modelNameForRun(), "eino_single"),
 		)
 		_ = resolvedAIChannelID
 
@@ -431,6 +438,10 @@ func (h *AgentHandler) EinoSingleAgentLoop(c *gin.Context) {
 
 	prep, err := h.prepareMultiAgentSession(&req, c, "eino_agent")
 	if err != nil {
+		if status, payload := usageErrorResponse(err); status != http.StatusInternalServerError {
+			c.JSON(status, payload)
+			return
+		}
 		status, msg := multiAgentHTTPErrorStatus(err)
 		c.JSON(status, gin.H{"error": msg})
 		return
@@ -491,6 +502,7 @@ func (h *AgentHandler) EinoSingleAgentLoop(c *gin.Context) {
 			progressCallback,
 			chatReasoningToClientIntent(req.Reasoning),
 			h.agentSessionContextBlock(prep.ConversationID),
+			buildUsageRecorder(h.tokenMeter, prep.UsageProjectID, prep.UsageActor, prep.AssistantMessageID, safeTruncateString(req.Message, 50), h.modelNameForRun(), "eino_single"),
 		)
 		if runErr != nil {
 			if shouldPersistEinoAgentTraceAfterRunError(baseCtx) {

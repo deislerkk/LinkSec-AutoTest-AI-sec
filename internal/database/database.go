@@ -217,6 +217,8 @@ func (db *DB) initTables() error {
 	);`
 
 	// 创建模型 Token 用量表：process_details 负责时间线回放，本表负责结构化聚合统计。
+	// v1.7.21 起旧写路径已拆（见 tokenmeter_store.go）：本表保留存量数据，作为
+	// 「历史未归属」迁移的源记录由 tokenmeter 装配时逐条折叠（MigrateLegacyTokenUsage）。
 	createModelTokenUsageTable := `
 	CREATE TABLE IF NOT EXISTS model_token_usage (
 		id TEXT PRIMARY KEY,
@@ -240,6 +242,57 @@ func (db *DB) initTables() error {
 		FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE,
 		FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
 		FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+	);`
+
+	// 项目级 Token 计量（v1.7.21，契约 project-token-usage/api.md）：
+	// 台账明细（保留最近 N 条，键按时间递增即 id 升序）、用量汇总
+	// （「日期/项目/用途/模型/是否估算」主键累加，不设上限）、价格表
+	// （单条 JSON 文档）、用量元数据（历史未归属合计）。
+	createUsageEntriesTable := `
+	CREATE TABLE IF NOT EXISTS usage_entries (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		created_at TEXT NOT NULL,
+		project_id TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		actor TEXT NOT NULL,
+		run_id TEXT NOT NULL DEFAULT '',
+		title TEXT NOT NULL DEFAULT '',
+		model TEXT NOT NULL,
+		prompt_tokens INTEGER NOT NULL DEFAULT 0,
+		cached_tokens INTEGER NOT NULL DEFAULT 0,
+		cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+		completion_tokens INTEGER NOT NULL DEFAULT 0,
+		reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+		total_tokens INTEGER NOT NULL DEFAULT 0,
+		estimated INTEGER NOT NULL DEFAULT 0
+	);`
+	createUsageRollupsTable := `
+	CREATE TABLE IF NOT EXISTS usage_rollups (
+		day TEXT NOT NULL,
+		project_id TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		model TEXT NOT NULL,
+		estimated INTEGER NOT NULL DEFAULT 0,
+		calls INTEGER NOT NULL DEFAULT 0,
+		prompt_tokens INTEGER NOT NULL DEFAULT 0,
+		cached_tokens INTEGER NOT NULL DEFAULT 0,
+		cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+		completion_tokens INTEGER NOT NULL DEFAULT 0,
+		reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+		total_tokens INTEGER NOT NULL DEFAULT 0,
+		updated_at TEXT NOT NULL,
+		PRIMARY KEY(day, project_id, kind, model, estimated)
+	);`
+	createModelPricesTable := `
+	CREATE TABLE IF NOT EXISTS model_prices (
+		id INTEGER PRIMARY KEY CHECK(id = 1),
+		doc TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	);`
+	createUsageMetaTable := `
+	CREATE TABLE IF NOT EXISTS usage_meta (
+		key TEXT PRIMARY KEY,
+		doc TEXT NOT NULL
 	);`
 
 	// 创建工具执行记录表
@@ -749,6 +802,8 @@ func (db *DB) initTables() error {
 	CREATE INDEX IF NOT EXISTS idx_model_token_usage_conversation ON model_token_usage(conversation_id);
 	CREATE INDEX IF NOT EXISTS idx_model_token_usage_project ON model_token_usage(project_id);
 	CREATE INDEX IF NOT EXISTS idx_model_token_usage_model ON model_token_usage(model);
+	CREATE INDEX IF NOT EXISTS idx_usage_entries_created_at ON usage_entries(created_at);
+	CREATE INDEX IF NOT EXISTS idx_usage_rollups_day_project ON usage_rollups(day, project_id);
 	CREATE INDEX IF NOT EXISTS idx_tool_executions_tool_name ON tool_executions(tool_name);
 	CREATE INDEX IF NOT EXISTS idx_tool_executions_start_time ON tool_executions(start_time);
 	CREATE INDEX IF NOT EXISTS idx_tool_executions_status ON tool_executions(status);
@@ -838,6 +893,19 @@ func (db *DB) initTables() error {
 
 	if _, err := db.Exec(createModelTokenUsageTable); err != nil {
 		return fmt.Errorf("创建model_token_usage表失败: %w", err)
+	}
+
+	if _, err := db.Exec(createUsageEntriesTable); err != nil {
+		return fmt.Errorf("创建usage_entries表失败: %w", err)
+	}
+	if _, err := db.Exec(createUsageRollupsTable); err != nil {
+		return fmt.Errorf("创建usage_rollups表失败: %w", err)
+	}
+	if _, err := db.Exec(createModelPricesTable); err != nil {
+		return fmt.Errorf("创建model_prices表失败: %w", err)
+	}
+	if _, err := db.Exec(createUsageMetaTable); err != nil {
+		return fmt.Errorf("创建usage_meta表失败: %w", err)
 	}
 
 	if _, err := db.Exec(createToolExecutionsTable); err != nil {
@@ -1016,9 +1084,10 @@ func (db *DB) initTables() error {
 		return fmt.Errorf("创建索引失败: %w", err)
 	}
 
-	if err := db.BackfillModelTokenUsageFromProcessDetails(); err != nil {
-		return fmt.Errorf("回填模型Token用量失败: %w", err)
-	}
+	// v1.7.21：model_token_usage 存量不再回填/续写——升级前的记录由
+	// tokenmeter 装配（internal/app）经 TokenMeterStore 的 legacy 迁移
+	// 逐条折入「历史未归属」，此后该表只读不写。
+
 	db.logger.Debug("数据库表初始化完成")
 	return nil
 }
