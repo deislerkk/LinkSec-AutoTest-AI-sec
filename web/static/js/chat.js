@@ -4949,9 +4949,21 @@ function assistantTurnUsageNumber(value) {
     return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 }
 
+// v1.7.21：用量徽标的数据源改为 /api/usage/entries 明细条目（每条=一次
+// 模型调用，snake_case），仍保留对 SSE 过程详情（eino_usage_summary，运行
+// 汇总 camelCase）的归一化——两条路径共用 mergeAssistantTurnTokenUsage。
 function normalizeAssistantTurnTokenUsage(data) {
     const source = data && typeof data === 'object' ? data : {};
-    const usage = {
+    const isEntryShape = source.run_id != null || source.prompt_tokens != null;
+    const usage = isEntryShape ? {
+        modelCalls: 1,
+        promptTokens: assistantTurnUsageNumber(source.prompt_tokens),
+        completionTokens: assistantTurnUsageNumber(source.completion_tokens),
+        totalTokens: assistantTurnUsageNumber(source.total_tokens),
+        cachedTokens: assistantTurnUsageNumber(source.cached_tokens),
+        reasoningTokens: assistantTurnUsageNumber(source.reasoning_tokens),
+        model: source.model != null ? String(source.model).trim() : ''
+    } : {
         modelCalls: assistantTurnUsageNumber(source.modelCalls),
         promptTokens: assistantTurnUsageNumber(source.promptTokens),
         completionTokens: assistantTurnUsageNumber(source.completionTokens),
@@ -6351,30 +6363,38 @@ async function prefetchLastAssistantProcessDetails() {
 }
 
 async function hydrateConversationTokenUsage(conversationId, expectedSeq, signal) {
+    // v1.7.21：改读 /api/usage/entries 明细下钻（旧对话级端点已下线）。
+    // 条目按 run_id（=助手消息 ID）分组聚合为每条消息的徽标；限 3 页防止
+    // 老对话全量拉取。
     const id = String(conversationId || '').trim();
     if (!id || typeof apiFetch !== 'function' || typeof window.setAssistantTurnTokenUsage !== 'function') return;
     if (signal && signal.aborted) return;
-    const params = new URLSearchParams();
-    params.set('since', '1970-01-01');
-    params.set('limit', '500');
-    const res = await apiFetch(
-        '/api/conversations/' + encodeURIComponent(id) + '/token-usage?' + params.toString(),
-        signal ? { signal: signal } : undefined
-    );
-    const payload = await res.json().catch(() => ({}));
-    if (!res.ok || (signal && signal.aborted)) return;
-    if (expectedSeq != null && expectedSeq !== loadConversationRequestSeq) return;
-    if (currentConversationId !== id) return;
-    const rows = Array.isArray(payload && payload.recent) ? payload.recent : [];
-    if (rows.length === 0) return;
     const byMessage = new Map();
-    rows.forEach((row) => {
-        const messageId = row && row.messageId != null ? String(row.messageId).trim() : '';
-        if (!messageId) return;
-        const usage = normalizeAssistantTurnTokenUsage(row);
-        if (!usage) return;
-        byMessage.set(messageId, mergeAssistantTurnTokenUsage(byMessage.get(messageId) || null, usage));
-    });
+    let before = null;
+    for (let pageIdx = 0; pageIdx < 3; pageIdx++) {
+        const params = new URLSearchParams();
+        params.set('limit', '200');
+        if (before) params.set('before', before);
+        const res = await apiFetch(
+            '/api/usage/entries?' + params.toString(),
+            signal ? { signal: signal } : undefined
+        );
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || (signal && signal.aborted)) return;
+        if (expectedSeq != null && expectedSeq !== loadConversationRequestSeq) return;
+        if (currentConversationId !== id) return;
+        const entries = Array.isArray(payload && payload.entries) ? payload.entries : [];
+        entries.forEach((row) => {
+            const messageId = row && row.run_id != null ? String(row.run_id).trim() : '';
+            if (!messageId) return;
+            const usage = normalizeAssistantTurnTokenUsage(row);
+            if (!usage) return;
+            byMessage.set(messageId, mergeAssistantTurnTokenUsage(byMessage.get(messageId) || null, usage));
+        });
+        const nextBefore = payload && payload.next_before != null ? String(payload.next_before).trim() : '';
+        if (!nextBefore) break;
+        before = nextBefore;
+    }
     if (byMessage.size === 0) return;
     document.querySelectorAll('#chat-messages .message.assistant[data-backend-message-id]').forEach((messageElement) => {
         const backendMessageId = messageElement && messageElement.dataset
