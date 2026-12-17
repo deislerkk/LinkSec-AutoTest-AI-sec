@@ -223,6 +223,54 @@ func TestExtractArchiveSafelyRejectsZipSlip(t *testing.T) {
 	}
 }
 
+// TestExtractArchiveSafelyRejectsTrailingDotSegments 复核 review-codeaudit-01 阻塞 1：
+// Windows 尾点/尾空格路径段（如 .git./）经 Win32 归一化会落盘为 .git/，绕过控制目录剥离（§3.5-4），
+// 必须在 sanitizeArchiveRelPath 层整包拒绝；同时确认正常含点段（v1.2）不受误伤。
+func TestExtractArchiveSafelyRejectsTrailingDotSegments(t *testing.T) {
+	for _, badName := range []string{
+		".git./hooks/pre-commit.sh",
+		".ocr./config.json",
+		".opencodereview./config.json",
+		".opencode./rules.json",
+		".github./workflows/pwn.yml",
+		"docs ./main.go",
+	} {
+		raw := buildZipBytes(t, []struct {
+			name string
+			body []byte
+			mode fs.FileMode
+		}{
+			{name: badName, body: []byte("package x\n")},
+		})
+		dest := filepath.Join(t.TempDir(), "traildot")
+		_, _, _, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "trail.zip", dest, DefaultExtractLimits())
+		if !errors.Is(err, ErrArchivePathTraversal) {
+			t.Errorf("name=%q err=%v, want ErrArchivePathTraversal (trailing dot/space segment)", badName, err)
+		}
+		if _, statErr := os.Stat(dest); !os.IsNotExist(statErr) {
+			t.Errorf("rejected archive must clean destDir for %q, statErr=%v", badName, statErr)
+		}
+	}
+
+	// 正常含点目录与文件不受误伤
+	rawOK := buildZipBytes(t, []struct {
+		name string
+		body []byte
+		mode fs.FileMode
+	}{
+		{name: "v1.2/notes.txt", body: []byte("ok\n")},
+		{name: "src/main.go", body: []byte("package main\n")},
+	})
+	destOK := filepath.Join(t.TempDir(), "ok")
+	count, _, _, err := ExtractArchiveSafely(bytes.NewReader(rawOK), int64(len(rawOK)), "ok.zip", destOK, DefaultExtractLimits())
+	if err != nil {
+		t.Fatalf("normal dotted segment rejected unexpectedly: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("count=%d, want 2", count)
+	}
+}
+
 func TestExtractArchiveSafelyRejectsSymlinkInZipAndTarGz(t *testing.T) {
 	// 1. Zip symlink
 	rawZip := buildZipBytes(t, []struct {

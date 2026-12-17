@@ -386,7 +386,9 @@ func sanitizeArchiveRelPath(rawName string, isDir bool) (string, error) {
 	}
 	slash := strings.ReplaceAll(trimmed, `\`, "/")
 	for _, seg := range strings.Split(slash, "/") {
-		if seg == ".." || isWindowsReservedName(seg) || strings.ContainsAny(seg, `:*?"<>|`) {
+		// 尾点/尾空格段（如 ".git./"）：Win32 归一化后会剥掉尾点，绕过控制目录字面剥离
+		// （review-codeaudit-01 阻塞 1，契约 §3.5-4），一律按路径穿越整包拒绝。
+		if seg == ".." || isWindowsReservedName(seg) || strings.ContainsAny(seg, `:*?"<>|`) || strings.TrimRight(seg, ". ") != seg {
 			return "", fmt.Errorf("%w: %s", ErrArchivePathTraversal, rawName)
 		}
 	}
