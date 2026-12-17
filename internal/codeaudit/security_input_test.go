@@ -394,6 +394,51 @@ func TestExtractArchiveSafelyRejectsWindowsReservedNames(t *testing.T) {
 	}
 }
 
+// TestExtractArchiveSafelyEnforcesTotalEntryCap 复核 review-codeaudit-01 阻塞 2：
+// 契约 §3.5-3 "归档总条目与落盘文件数 ≤ 50,000"——被跳过条目同样计入总条目上限，
+// 防止 v1.3.1 静默跳过语义被海量非白名单条目用于 CPU/遍历耗尽。
+func TestExtractArchiveSafelyEnforcesTotalEntryCap(t *testing.T) {
+	entries := []struct {
+		name string
+		body []byte
+		mode fs.FileMode
+	}{
+		{name: "img0.png", body: []byte("x")},
+		{name: "img1.png", body: []byte("x")},
+		{name: "img2.png", body: []byte("x")},
+		{name: "img3.png", body: []byte("x")},
+		{name: "img4.png", body: []byte("x")},
+		{name: "src/main.go", body: []byte("package main\n")},
+	}
+	limits := DefaultExtractLimits()
+	limits.MaxFiles = 3
+
+	raw := buildZipBytes(t, entries)
+	dest := filepath.Join(t.TempDir(), "cap")
+	_, _, _, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "cap.zip", dest, limits)
+	if !errors.Is(err, ErrArchiveLimitExceeded) {
+		t.Fatalf("6 total entries vs MaxFiles=3 err = %v, want ErrArchiveLimitExceeded", err)
+	}
+	if _, statErr := os.Stat(dest); !os.IsNotExist(statErr) {
+		t.Errorf("over-cap archive must clean destDir, statErr=%v", statErr)
+	}
+
+	// 对照：3 条目（2 跳过 + 1 落盘）在 MaxFiles=3 下正常通过
+	rawOK := buildZipBytes(t, []struct {
+		name string
+		body []byte
+		mode fs.FileMode
+	}{entries[0], entries[1], entries[5]})
+	destOK := filepath.Join(t.TempDir(), "capok")
+	count, _, skipped, err2 := ExtractArchiveSafely(bytes.NewReader(rawOK), int64(len(rawOK)), "capok.zip", destOK, limits)
+	if err2 != nil {
+		t.Fatalf("3 entries vs MaxFiles=3 failed unexpectedly: %v", err2)
+	}
+	if count != 1 || skipped != 2 {
+		t.Fatalf("count=%d skipped=%d, want 1 written / 2 skipped", count, skipped)
+	}
+}
+
 func TestExtractArchiveSafelyRejects100xCompressionBomb(t *testing.T) {
 	// 构造 11 MiB 全 'A' 源码文件，Deflate 压缩后仅约 ~11 KiB（膨胀率 ~1000:1 > 100:1，且超 10 MiB 阈值）
 	hugeText := bytes.Repeat([]byte("A"), 11*1024*1024)

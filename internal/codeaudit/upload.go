@@ -201,9 +201,20 @@ type extractState struct {
 	absDest        string
 	rawSize        int64
 	limits         ExtractLimits
+	entries        int  // 归档总条目数（含跳过/剥离条目，契约 §3.5-3 ≤ MaxFiles）
 	fileCount      int
 	extractedBytes int64
 	skippedCount   int // v1.3.1：控制目录剥离 + 非白名单静默跳过的条目总数
+}
+
+// countEntry 对每个归档条目（无论后续落盘/剥离/跳过）计数并执行总条目上限熔断，
+// 防止 v1.3.1 静默跳过语义被海量非白名单条目用于遍历耗尽（review-codeaudit-01 阻塞 2）。
+func (st *extractState) countEntry() error {
+	st.entries++
+	if st.entries > st.limits.MaxFiles {
+		return fmt.Errorf("%w: 归档总条目数超出 %d 上限", ErrArchiveLimitExceeded, st.limits.MaxFiles)
+	}
+	return nil
 }
 
 func prepareArchiveInput(r io.Reader, rawSize int64, filename string, maxRaw int64) (kind string, ra io.ReaderAt, size int64, sr io.Reader, cleanup func(), err error) {
@@ -273,6 +284,9 @@ func extractZip(ra io.ReaderAt, size int64, st *extractState) error {
 		return fmt.Errorf("%w: %v", ErrArchiveFormat, err)
 	}
 	for _, zf := range zr.File {
+		if err := st.countEntry(); err != nil {
+			return err
+		}
 		mode := zf.Mode()
 		isDir := zf.FileInfo().IsDir() || strings.HasSuffix(zf.Name, "/") || strings.HasSuffix(zf.Name, `\`)
 
@@ -333,6 +347,9 @@ func extractTar(tr *tar.Reader, st *extractState) error {
 		}
 		if err != nil {
 			return fmt.Errorf("%w: %v", ErrArchiveFormat, err)
+		}
+		if err := st.countEntry(); err != nil {
+			return err
 		}
 		if hdr.Typeflag == tar.TypeXGlobalHeader || hdr.Typeflag == tar.TypeXHeader {
 			continue
