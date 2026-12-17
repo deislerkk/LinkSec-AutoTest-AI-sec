@@ -295,6 +295,72 @@ func (db *DB) initTables() error {
 		doc TEXT NOT NULL
 	);`
 
+	// 源码审计（v1.3，契约 code-audit/api.md）：4 张无阻塞外键表
+	createCodeAuditPlansTable := `
+	CREATE TABLE IF NOT EXISTS code_audit_plans (
+		id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL,
+		created_by TEXT NOT NULL,
+		requirement TEXT NOT NULL,
+		repo_json TEXT NOT NULL,
+		plan_json TEXT NOT NULL,
+		warnings_json TEXT NOT NULL DEFAULT '[]',
+		engine_hint TEXT NOT NULL DEFAULT '',
+		created_at TEXT NOT NULL
+	);`
+	createCodeAuditJobsTable := `
+	CREATE TABLE IF NOT EXISTS code_audit_jobs (
+		id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL,
+		created_by TEXT NOT NULL,
+		status TEXT NOT NULL,
+		requirement TEXT NOT NULL,
+		plan_id TEXT NOT NULL DEFAULT '',
+		plan_json TEXT NOT NULL,
+		repo_json TEXT NOT NULL,
+		engine TEXT NOT NULL DEFAULT '',
+		degraded INTEGER NOT NULL DEFAULT 0,
+		stats_json TEXT NOT NULL,
+		logs_json TEXT NOT NULL DEFAULT '[]',
+		error TEXT NOT NULL DEFAULT '',
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	);`
+	createCodeAuditFindingsTable := `
+	CREATE TABLE IF NOT EXISTS code_audit_findings (
+		id TEXT PRIMARY KEY,
+		job_id TEXT NOT NULL,
+		step_id TEXT NOT NULL DEFAULT '',
+		severity TEXT NOT NULL,
+		title TEXT NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		file TEXT NOT NULL,
+		line_start INTEGER NOT NULL DEFAULT 0,
+		line_end INTEGER NOT NULL DEFAULT 0,
+		snippet TEXT NOT NULL DEFAULT '',
+		category TEXT NOT NULL,
+		confidence TEXT NOT NULL,
+		evidence TEXT NOT NULL DEFAULT '',
+		suggestion TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'open',
+		review_note TEXT NOT NULL DEFAULT '',
+		blackboard_ref TEXT NOT NULL DEFAULT '',
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	);`
+	createCodeAuditUploadsTable := `
+	CREATE TABLE IF NOT EXISTS code_audit_uploads (
+		upload_id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL,
+		created_by TEXT NOT NULL DEFAULT '',
+		filename TEXT NOT NULL DEFAULT '',
+		dest_dir TEXT NOT NULL,
+		file_count INTEGER NOT NULL DEFAULT 0,
+		extracted_bytes INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL,
+		expires_at TEXT NOT NULL
+	);`
+
 	// 创建工具执行记录表
 	createToolExecutionsTable := `
 	CREATE TABLE IF NOT EXISTS tool_executions (
@@ -877,6 +943,12 @@ func (db *DB) initTables() error {
 	CREATE INDEX IF NOT EXISTS idx_workflow_package_inspections_creator_expiry ON workflow_package_inspections(created_by, expires_at);
 	CREATE UNIQUE INDEX IF NOT EXISTS uq_workflow_package_imports_actor_key ON workflow_package_imports(actor_user_id, idempotency_key);
 	CREATE UNIQUE INDEX IF NOT EXISTS uq_workflow_package_imports_inspection_success ON workflow_package_imports(inspection_id) WHERE result IN ('created','overwritten','renamed','kept_existing','skipped_identical');
+	CREATE INDEX IF NOT EXISTS idx_code_audit_plans_project ON code_audit_plans(project_id, created_at);
+	CREATE INDEX IF NOT EXISTS idx_code_audit_jobs_project_created ON code_audit_jobs(project_id, created_at);
+	CREATE INDEX IF NOT EXISTS idx_code_audit_jobs_status ON code_audit_jobs(status);
+	CREATE INDEX IF NOT EXISTS idx_code_audit_jobs_creator ON code_audit_jobs(project_id, created_by);
+	CREATE INDEX IF NOT EXISTS idx_code_audit_findings_job ON code_audit_findings(job_id);
+	CREATE INDEX IF NOT EXISTS idx_code_audit_uploads_project_exp ON code_audit_uploads(project_id, expires_at);
 	`
 
 	if _, err := db.Exec(createConversationsTable); err != nil {
@@ -906,6 +978,16 @@ func (db *DB) initTables() error {
 	}
 	if _, err := db.Exec(createUsageMetaTable); err != nil {
 		return fmt.Errorf("创建usage_meta表失败: %w", err)
+	}
+	for tableName, ddl := range map[string]string{
+		"code_audit_plans":    createCodeAuditPlansTable,
+		"code_audit_jobs":     createCodeAuditJobsTable,
+		"code_audit_findings": createCodeAuditFindingsTable,
+		"code_audit_uploads":  createCodeAuditUploadsTable,
+	} {
+		if _, err := db.Exec(ddl); err != nil {
+			return fmt.Errorf("创建%s表失败: %w", tableName, err)
+		}
 	}
 
 	if _, err := db.Exec(createToolExecutionsTable); err != nil {
