@@ -341,6 +341,27 @@ func (h *CodeAuditHandler) UpdateFindingStatus(c *gin.Context) {
 
 // Upload POST /api/code-audit/uploads — 上传并安全解压代码包（201 Created）。
 func (h *CodeAuditHandler) Upload(c *gin.Context) {
+	// 请求体体积门禁（服务层的 200MiB 校验发生在解压前，但 multipart 解析会先把
+	// 整个请求体落入临时目录——必须在此处先行熔断，防已认证用户灌爆磁盘）。
+	maxBytes := int64(201 << 20)
+	if h.cfg != nil {
+		maxBytes = h.cfg.CodeAudit.UploadMaxBytesEffective() + 1<<20
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
+	if cl := c.Request.ContentLength; cl > maxBytes {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "上传的代码包超出大小上限"})
+		return
+	}
+	if err := c.Request.ParseMultipartForm(32 << 20); err != nil {
+		var mbe *http.MaxBytesError
+		if errors.As(err, &mbe) {
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "上传的代码包超出大小上限"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的 multipart 表单: " + err.Error()})
+		return
+	}
+
 	rawProjectID := strings.TrimSpace(c.PostForm("project_id"))
 	if rawProjectID == "" {
 		rawProjectID = strings.TrimSpace(c.Query("project_id"))

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	crand "crypto/rand"
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
@@ -116,6 +117,7 @@ func setupCodeAuditHandlerTest(t *testing.T, eng codeaudit.Engine, maxPerProj in
 
 	cfg := &config.Config{}
 	cfg.Project.DefaultProjectID = "proj-default"
+	cfg.CodeAudit.UploadMaxMB = 1 // handler 层上传体积上限 = 1MiB + 1MiB multipart 开销余量
 
 	auditor := &fakeCAAuditor{}
 	access := &fakeCAProjectAccess{
@@ -572,5 +574,51 @@ func TestCodeAuditAttributionScopeIsolationRateLimitAndConflicts(t *testing.T) {
 	env.router.ServeHTTP(wU6, reqU6)
 	if wU6.Code != http.StatusConflict {
 		t.Fatalf("6th upload status = %d, want 409: %s", wU6.Code, wU6.Body.String())
+	}
+}
+
+func TestCodeAuditUploadRejectsOversizedBodyBeforeSpooling(t *testing.T) {
+	eng := &handlerBlockingEngine{name: codeaudit.EngineOCR}
+	env := setupCodeAuditHandlerTest(t, eng, 3)
+
+	// 构造不可压缩的 ~5MiB zip（setup 已设 UploadMaxMB=1，handler 上限 2MiB）：
+	// 修复前 gin 会把整个请求体全量落盘临时目录后才在服务层拒绝（磁盘耗尽 DoS）。
+	var zbuf bytes.Buffer
+	zw := zip.NewWriter(&zbuf)
+	fw, err := zw.Create("src/big.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chunk := make([]byte, 256*1024)
+	if _, err := crand.Read(chunk); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 20; i++ {
+		if _, err := fw.Write(chunk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	_ = mw.WriteField("project_id", "proj-1")
+	part, err := mw.CreateFormFile("file", "big.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(zbuf.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	_ = mw.Close()
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/code-audit/uploads", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	env.router.ServeHTTP(w, req)
+	if w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized upload status = %d, want 413: %s", w.Code, w.Body.String())
 	}
 }
