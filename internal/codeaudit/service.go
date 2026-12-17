@@ -916,11 +916,20 @@ func (s *Service) CancelJob(id string) (AuditJob, error) {
 	}
 	finCopy := cloneJob(job)
 	s.mu.Unlock()
-
-	if s.opts.OnJobFinish != nil {
-		s.opts.OnJobFinish(finCopy)
-	}
 	return finCopy, nil
+}
+
+// GetFindingWithJob 查询发现及其关联作业（供 HTTP 层在复核写库前先执行 RBAC 资源级 Scope 鉴权）。
+func (s *Service) GetFindingWithJob(findingID string) (AuditFinding, AuditJob, error) {
+	finding, err := s.store.GetFinding(strings.TrimSpace(findingID))
+	if err != nil {
+		return AuditFinding{}, AuditJob{}, err
+	}
+	job, err := s.store.GetJob(finding.JobID)
+	if err != nil {
+		return AuditFinding{}, AuditJob{}, err
+	}
+	return finding, job, nil
 }
 
 // UpdateFindingStatus 更新发现复核状态并与项目黑板双向同步：
