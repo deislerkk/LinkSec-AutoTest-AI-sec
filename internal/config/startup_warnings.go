@@ -30,5 +30,15 @@ func StartupWarnings(cfg *Config) []string {
 			w = append(w, fmt.Sprintf("ai.default_channel=%q 不存在于 ai.channels（现有：%d 个通道）：新对话与未显式选通道的任务将无法解析模型", cfg.AI.DefaultChannel, len(cfg.AI.Channels)))
 		}
 	}
+	// 源码审计（v1.3）：allowed_roots 为空时 server_path 本地目录模式关闭；未检测到 ocr 时提示降级
+	if len(cfg.CodeAudit.AllowedRoots) == 0 {
+		w = append(w, "codeaudit.allowed_roots 为空：源码审计 server_path 本地目录模式已禁用（仅 upload 上传压缩包模式可用）；如需扫描服务器本地目录请显式配置白名单根路径")
+	}
+	pref := cfg.CodeAudit.PreferredEngineEffective()
+	if pref == "auto" || pref == "ocr" {
+		if _, ok := ResolveOCRBinaryPath(cfg.CodeAudit.OCRBin); !ok {
+			w = append(w, "未检测到 ocr (open-code-review) 可执行文件：源码审计将自动降级为内置轻量 LLMEngine（degraded=true）；如需启用完整规则+反思证伪引擎请安装 ocr 或配置 codeaudit.ocr_bin")
+		}
+	}
 	return w
 }

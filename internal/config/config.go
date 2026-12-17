@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"linksec-ai/internal/termout"
 
@@ -45,6 +48,7 @@ type Config struct {
 	MultiAgent  MultiAgentConfig      `yaml:"multi_agent,omitempty" json:"multi_agent,omitempty"`
 	Project     ProjectConfig         `yaml:"project,omitempty" json:"project,omitempty"`
 	Vision      VisionConfig          `yaml:"vision,omitempty" json:"vision,omitempty"`
+	CodeAudit   CodeAuditConfig       `yaml:"codeaudit,omitempty" json:"codeaudit,omitempty"`
 }
 
 type EnsureLocalConfigResult struct {
@@ -104,6 +108,123 @@ func (c ProjectConfig) FactSummaryMaxRunesEffective() int {
 		return 200
 	}
 	return c.FactSummaryMaxRunes
+}
+
+// CodeAuditConfig 源码审计模块配置（契约 code-audit/api.md v1.3）。
+type CodeAuditConfig struct {
+	AllowedRoots            []string `yaml:"allowed_roots,omitempty" json:"allowed_roots,omitempty"`
+	OCRBin                  string   `yaml:"ocr_bin,omitempty" json:"ocr_bin,omitempty"`
+	PreferredEngine         string   `yaml:"preferred_engine,omitempty" json:"preferred_engine,omitempty"`
+	MaxConcurrentPerProject int      `yaml:"max_concurrent_per_project,omitempty" json:"max_concurrent_per_project,omitempty"`
+	MaxGlobalConcurrent     int      `yaml:"max_global_concurrent,omitempty" json:"max_global_concurrent,omitempty"`
+	JobTimeoutSeconds       int      `yaml:"job_timeout_seconds,omitempty" json:"job_timeout_seconds,omitempty"`
+	UploadDir               string   `yaml:"upload_dir,omitempty" json:"upload_dir,omitempty"`
+	UploadMaxMB             int      `yaml:"upload_max_mb,omitempty" json:"upload_max_mb,omitempty"`
+	UploadExtractMaxMB      int      `yaml:"upload_extract_max_mb,omitempty" json:"upload_extract_max_mb,omitempty"`
+	MaxFiles                int      `yaml:"max_files,omitempty" json:"max_files,omitempty"`
+	MaxLLMCallsPerJob       int      `yaml:"max_llm_calls_per_job,omitempty" json:"max_llm_calls_per_job,omitempty"`
+}
+
+func (c CodeAuditConfig) PreferredEngineEffective() string {
+	switch strings.ToLower(strings.TrimSpace(c.PreferredEngine)) {
+	case "ocr", "llm", "demo":
+		return strings.ToLower(strings.TrimSpace(c.PreferredEngine))
+	default:
+		return "auto"
+	}
+}
+
+func (c CodeAuditConfig) MaxConcurrentPerProjectEffective() int {
+	if c.MaxConcurrentPerProject <= 0 {
+		return 3
+	}
+	return c.MaxConcurrentPerProject
+}
+
+func (c CodeAuditConfig) MaxGlobalConcurrentEffective() int {
+	if c.MaxGlobalConcurrent <= 0 {
+		return 6
+	}
+	return c.MaxGlobalConcurrent
+}
+
+func (c CodeAuditConfig) JobTimeoutSecondsEffective() int {
+	if c.JobTimeoutSeconds <= 0 {
+		return 600
+	}
+	return c.JobTimeoutSeconds
+}
+
+func (c CodeAuditConfig) JobTimeoutEffective() time.Duration {
+	return time.Duration(c.JobTimeoutSecondsEffective()) * time.Second
+}
+
+func (c CodeAuditConfig) UploadDirEffective() string {
+	if s := strings.TrimSpace(c.UploadDir); s != "" {
+		return s
+	}
+	return "data/codeaudit_uploads"
+}
+
+func (c CodeAuditConfig) UploadMaxMBEffective() int {
+	if c.UploadMaxMB <= 0 {
+		return 200
+	}
+	return c.UploadMaxMB
+}
+
+func (c CodeAuditConfig) UploadMaxBytesEffective() int64 {
+	return int64(c.UploadMaxMBEffective()) << 20
+}
+
+func (c CodeAuditConfig) UploadExtractMaxMBEffective() int {
+	if c.UploadExtractMaxMB <= 0 {
+		return 1024
+	}
+	return c.UploadExtractMaxMB
+}
+
+func (c CodeAuditConfig) UploadExtractMaxBytesEffective() int64 {
+	return int64(c.UploadExtractMaxMBEffective()) << 20
+}
+
+func (c CodeAuditConfig) MaxFilesEffective() int {
+	if c.MaxFiles <= 0 {
+		return 50000
+	}
+	return c.MaxFiles
+}
+
+func (c CodeAuditConfig) MaxLLMCallsPerJobEffective() int {
+	if c.MaxLLMCallsPerJob <= 0 {
+		return 15
+	}
+	return c.MaxLLMCallsPerJob
+}
+
+// ResolveOCRBinaryPath 探测 ocr 可执行文件路径。
+// configuredPath 非空时校验该路径存在且为可执行文件；为空时从 PATH 查找 "ocr"。
+func ResolveOCRBinaryPath(configuredPath string) (string, bool) {
+	p := strings.TrimSpace(configuredPath)
+	if p != "" {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			if runtime.GOOS == "windows" || info.Mode()&0o111 != 0 {
+				return p, true
+			}
+			return "", false
+		}
+		if !strings.ContainsAny(p, `/\`) {
+			if lp, err := exec.LookPath(p); err == nil && lp != "" {
+				return lp, true
+			}
+		}
+		return "", false
+	}
+	lp, err := exec.LookPath("ocr")
+	if err == nil && lp != "" {
+		return lp, true
+	}
+	return "", false
 }
 
 // MultiAgentConfig 基于 CloudWeGo Eino adk/prebuilt 的多代理编排（deep | plan_execute | supervisor）。

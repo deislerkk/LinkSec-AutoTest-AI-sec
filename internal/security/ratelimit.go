@@ -50,20 +50,28 @@ func (rl *RateLimiter) cleanup() {
 	}
 }
 
-// allow 检查指定 IP 是否允许通过
-func (rl *RateLimiter) allow(ip string) bool {
+// AllowKey 检查指定业务键（如 "user:<id>" 或 "ip:<addr>"）是否允许通过
+func (rl *RateLimiter) AllowKey(key string) bool {
+	if rl == nil {
+		return true
+	}
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
 	now := time.Now()
-	entry, ok := rl.entries[ip]
+	entry, ok := rl.entries[key]
 	if !ok || now.Sub(entry.windowAt) > rl.window {
-		rl.entries[ip] = &rateLimitEntry{count: 1, windowAt: now}
+		rl.entries[key] = &rateLimitEntry{count: 1, windowAt: now}
 		return true
 	}
 
 	entry.count++
 	return entry.count <= rl.limit
+}
+
+// allow 检查指定 IP 是否允许通过
+func (rl *RateLimiter) allow(ip string) bool {
+	return rl.AllowKey(ip)
 }
 
 // RateLimitMiddleware 返回 Gin 中间件，对超限请求返回 429

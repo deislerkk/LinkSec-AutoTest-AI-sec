@@ -50,12 +50,12 @@ func TestAppendEntryRejectsBadKind(t *testing.T) {
 }
 
 func TestKindValid(t *testing.T) {
-	for _, k := range []Kind{KindAnalysis, KindChainAnalysis, KindOrchestration} {
+	for _, k := range []Kind{KindAnalysis, KindChainAnalysis, KindOrchestration, KindCodeAudit} {
 		if !k.Valid() {
 			t.Errorf("Kind(%q).Valid() = false, want true", k)
 		}
 	}
-	for _, k := range []Kind{"", "chat", "Analysis"} {
+	for _, k := range []Kind{"", "chat", "Analysis", "code-audit"} {
 		if k.Valid() {
 			t.Errorf("Kind(%q).Valid() = true, want false", k)
 		}

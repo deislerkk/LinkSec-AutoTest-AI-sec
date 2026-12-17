@@ -81,9 +81,36 @@ func TestReportTotalsReconcileAcrossDimensions(t *testing.T) {
 	if len(rep.Series) != 2 || rep.Series[0].Bucket != "2026-12-09" || rep.Series[1].Bucket != "2026-12-10" {
 		t.Errorf("series 应恰两项且升序，got %+v", rep.Series)
 	}
-	// 用途固定三项。
-	if len(rep.Kinds) != 3 || rep.Kinds[0].Kind != "analysis" || rep.Kinds[1].Kind != "chain_analysis" || rep.Kinds[2].Kind != "orchestration" {
-		t.Errorf("kinds 固定三项且有序，got %+v", rep.Kinds)
+	// 用途固定四项。
+	if len(rep.Kinds) != 4 || rep.Kinds[0].Kind != "analysis" || rep.Kinds[1].Kind != "chain_analysis" ||
+		rep.Kinds[2].Kind != "orchestration" || rep.Kinds[3].Kind != "code_audit" {
+		t.Errorf("kinds 固定四项且有序，got %+v", rep.Kinds)
+	}
+}
+
+func TestReportTotalsReconcileWithCodeAuditKind(t *testing.T) {
+	s, _ := reportEnv(t)
+	d := time.Date(2026, 12, 10, 11, 0, 0, 0, time.Local)
+	seedUsage(s, d, "p1", KindAnalysis, "glm-4.6", Usage{PromptTokens: 1000, CompletionTokens: 200, TotalTokens: 1200})
+	seedUsage(s, d, "p1", KindCodeAudit, "glm-4.6", Usage{PromptTokens: 4000, CompletionTokens: 800, TotalTokens: 4800})
+
+	rep, err := s.Report(Query{From: "2026-12-10", To: "2026-12-10"})
+	if err != nil {
+		t.Fatalf("Report 失败: %v", err)
+	}
+	if len(rep.Kinds) != 4 || rep.Kinds[3].Kind != "code_audit" || rep.Kinds[3].Measured.TotalTokens != 4800 {
+		t.Fatalf("code_audit 用途行错误: %+v", rep.Kinds)
+	}
+	var sumKinds int
+	for _, k := range rep.Kinds {
+		sumKinds += k.Measured.TotalTokens
+	}
+	if sumKinds != rep.Totals.Measured.TotalTokens || rep.Totals.Measured.TotalTokens != 6000 {
+		t.Errorf("四项 kinds 对账失败: sum(kinds)=%d totals=%d", sumKinds, rep.Totals.Measured.TotalTokens)
+	}
+	page, err := s.Entries(EntryQuery{Kind: "code_audit"})
+	if err != nil || len(page.Entries) != 1 || page.Entries[0].TotalTokens != 4800 {
+		t.Errorf("Entries 按 kind=code_audit 过滤失败: len=%d err=%v", len(page.Entries), err)
 	}
 }
 
