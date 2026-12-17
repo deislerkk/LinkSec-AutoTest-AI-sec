@@ -19,6 +19,7 @@ import (
 	"linksec-ai/internal/audit"
 	"linksec-ai/internal/authctx"
 	"linksec-ai/internal/c2"
+	"linksec-ai/internal/codeaudit"
 	"linksec-ai/internal/config"
 	"linksec-ai/internal/database"
 	"linksec-ai/internal/einoobserve"
@@ -32,8 +33,8 @@ import (
 	"linksec-ai/internal/multiagent"
 	"linksec-ai/internal/robot"
 	"linksec-ai/internal/security"
-	"linksec-ai/internal/tokenmeter"
 	"linksec-ai/internal/skillpackage"
+	"linksec-ai/internal/tokenmeter"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -73,6 +74,8 @@ type App struct {
 	c2WatchdogCancel   context.CancelFunc        // 看门狗取消函数
 	c2Handler          *handler.C2Handler        // C2 REST（与 Manager 生命周期同步）
 	auditSvc           *audit.Service
+	codeAuditSvc       *codeaudit.Service // 源码审计编排服务（Shutdown 时先于 DB 关闭）
+	codeAuditTTLCancel context.CancelFunc // 暂存包 2h TTL 清理协程取消函数
 }
 
 // New 创建新应用
@@ -423,6 +426,66 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	attackChainHandler.SetTokenMeter(tokenMeter)
 	usageHandler := handler.NewUsageHandler(tokenMeter, log.Logger)
 	usageHandler.SetAudit(auditSvc)
+
+	// 源码审计（code-audit，契约 v1.3）：SQLite 4 表 Store + 回环计量网关三级引擎编排。
+	// LoopbackMeteringGateway 由 NewService 在 UpstreamResolver 就绪时自动创建（仅绑 127.0.0.1:0），
+	// 仅在上游 2xx 且 usage 有效时按 kind=code_audit 逐笔记入 tokenMeter（run_id=codeaudit:<job_id>）。
+	var codeAuditHandler *handler.CodeAuditHandler
+	caStore := database.NewCodeAuditStore(db)
+	caResolver := codeaudit.NewConfigUpstreamResolver(func() *config.Config { return cfg })
+	caLimits := codeaudit.DefaultExtractLimits()
+	caLimits.MaxRawBytes = cfg.CodeAudit.UploadMaxBytesEffective()
+	caLimits.MaxExtractBytes = cfg.CodeAudit.UploadExtractMaxBytesEffective()
+	caLimits.MaxFiles = cfg.CodeAudit.MaxFilesEffective()
+	codeAuditSvc := codeaudit.NewService(caStore, codeaudit.ServiceOptions{
+		AllowedRoots:            cfg.CodeAudit.AllowedRoots,
+		OCRBin:                  cfg.CodeAudit.OCRBin,
+		PreferredEngine:         cfg.CodeAudit.PreferredEngineEffective(),
+		MaxConcurrentPerProject: cfg.CodeAudit.MaxConcurrentPerProjectEffective(),
+		MaxGlobalConcurrent:     cfg.CodeAudit.MaxGlobalConcurrentEffective(),
+		JobTimeout:              cfg.CodeAudit.JobTimeoutEffective(),
+		UploadDir:               cfg.CodeAudit.UploadDirEffective(),
+		ExtractLimits:           caLimits,
+		MaxLLMCallsPerJob:       cfg.CodeAudit.MaxLLMCallsPerJobEffective(),
+		UpstreamResolver:        caResolver,
+		Completer:               codeaudit.NewHTTPChatCompleter(caResolver),
+		Recorder: codeaudit.UsageRecorder(func(e tokenmeter.Entry) {
+			tokenMeter.Record(e)
+		}),
+		Blackboard: caStore,
+		OnJobFinish: func(job codeaudit.AuditJob) {
+			if codeAuditHandler != nil {
+				codeAuditHandler.RecordJobFinish(job)
+			}
+		},
+	})
+	// 启动时将上一进程遗留的进行态作业统一置为 failed（严禁 interrupted/done 残留状态）。
+	if n, err := codeAuditSvc.MarkInterrupted(); err != nil {
+		log.Logger.Warn("源码审计：标记遗留进行态作业失败", zap.Error(err))
+	} else if n > 0 {
+		log.Logger.Info("源码审计：已将遗留进行态作业置为 failed", zap.Int("count", n))
+	}
+	// 15 分钟一轮的暂存包 2h TTL 引用感知清理（跳过关联活跃作业的目录，终态后再回收）。
+	caTTLCtx, caTTLCancel := context.WithCancel(context.Background())
+	go func() {
+		codeAuditSvc.CleanupExpiredUploads() // 启动即清一轮（MarkInterrupted 落终态后其暂存包可回收）
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-caTTLCtx.Done():
+				return
+			case <-ticker.C:
+				if n, err := codeAuditSvc.CleanupExpiredUploads(); err != nil {
+					log.Logger.Warn("源码审计：清理过期暂存包失败", zap.Error(err))
+				} else if n > 0 {
+					log.Logger.Info("源码审计：已清理过期暂存包", zap.Int("count", n))
+				}
+			}
+		}
+	}()
+	codeAuditHandler = handler.NewCodeAuditHandler(codeAuditSvc, cfg, handler.NewDBCodeAuditProjectAccess(db), log.Logger)
+	codeAuditHandler.SetAudit(auditSvc)
 	vulnerabilityHandler := handler.NewVulnerabilityHandler(db, log.Logger)
 	assetHandler := handler.NewAssetHandler(db, log.Logger)
 	projectHandler := handler.NewProjectHandler(db, log.Logger)
@@ -501,6 +564,8 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		c2WatchdogCancel:   watchdogCancel,
 		c2Handler:          c2Handler,
 		auditSvc:           auditSvc,
+		codeAuditSvc:       codeAuditSvc,
+		codeAuditTTLCancel: caTTLCancel,
 	}
 	// 飞书/钉钉长连接（无需公网），启用时在后台启动；后续前端应用配置时会通过 RestartRobotConnections 重启
 	app.startRobotConnections()
@@ -600,6 +665,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		externalMCPHandler,
 		attackChainHandler,
 		usageHandler,
+		codeAuditHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
 		assetHandler,
@@ -790,6 +856,18 @@ func (a *App) Shutdown() {
 
 	a.shutdownC2()
 
+	// 源码审计：先停 TTL 清理协程，再等在跑作业收尾（必须先于关闭 DB，
+	// 否则作业协程写已关闭的 SQLite 连接）。
+	if a.codeAuditTTLCancel != nil {
+		a.codeAuditTTLCancel()
+		a.codeAuditTTLCancel = nil
+	}
+	if a.codeAuditSvc != nil {
+		caShutdownCtx, caShutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		a.codeAuditSvc.Shutdown(caShutdownCtx)
+		caShutdownCancel()
+	}
+
 	// 停止所有外部MCP客户端
 	if a.externalMCPMgr != nil {
 		a.externalMCPMgr.StopAll()
@@ -904,6 +982,7 @@ func setupRoutes(
 	externalMCPHandler *handler.ExternalMCPHandler,
 	attackChainHandler *handler.AttackChainHandler,
 	usageHandler *handler.UsageHandler,
+	codeAuditHandler *handler.CodeAuditHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
 	assetHandler *handler.AssetHandler,
@@ -1064,10 +1143,14 @@ func setupRoutes(
 		protected.GET("/usage/entries", usageHandler.UsageEntries)
 		protected.GET("/usage/prices", usageHandler.UsageGetPrices)
 		protected.PUT("/usage/prices", usageHandler.UsagePutPrices)
-		protected.POST("/code-audit/plan", reserved.Stub("code-audit", "自然语言需求 → 扫描计划"))
-		protected.POST("/code-audit/jobs", reserved.Stub("code-audit", "启动异步审计作业"))
-		protected.GET("/code-audit/jobs", reserved.Stub("code-audit", "审计作业列表"))
-		protected.GET("/code-audit/jobs/:id", reserved.Stub("code-audit", "审计作业详情 / 日志 / 发现"))
+		// 源码审计（契约 v1.3 FROZEN）：4 条 Stub 转正 + 3 条增量路由。
+		protected.POST("/code-audit/plan", codeAuditHandler.Plan)
+		protected.POST("/code-audit/jobs", codeAuditHandler.CreateJob)
+		protected.GET("/code-audit/jobs", codeAuditHandler.ListJobs)
+		protected.GET("/code-audit/jobs/:id", codeAuditHandler.GetJob)
+		protected.POST("/code-audit/jobs/:id/cancel", codeAuditHandler.CancelJob)
+		protected.POST("/code-audit/findings/:id/status", codeAuditHandler.UpdateFindingStatus)
+		protected.POST("/code-audit/uploads", codeAuditHandler.Upload)
 		protected.GET("/tools/status", reserved.Stub("tools-inspection", "工具链健康度巡检（遍历工具配方）"))
 		protected.POST("/tools/repair-all", reserved.Stub("tools-inspection", "批量修复缺失工具"))
 		protected.GET("/components", reserved.Stub("components", "组件台账列表"))

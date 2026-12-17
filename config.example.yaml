@@ -526,3 +526,31 @@ project:
   fact_index_path_max_runes: 10000
   fact_summary_max_runes: 24000
   default_inject_deprecated: false
+# ============================================
+# 源码审计（code-audit，契约 v1.3）
+# ============================================
+codeaudit:
+  # server_path 本地目录模式的白名单根目录；留空 = 无条件拒绝一切 server_path 请求（upload 模式不受影响）
+  allowed_roots: []
+  #   - D:\code
+  #   - /opt/repos
+  # ocr 可执行文件路径或名称（留空则按 PATH 检测；未检测到且 AI 通道可用时自动降级内置 LLM 引擎）
+  ocr_bin: ""
+  # 引擎优先级：auto（默认，ocr → llm → demo 三级自动选型）/ ocr / llm / demo
+  preferred_engine: "auto"
+  # 单项目并发运行作业上限（默认 3，超限返回 409）
+  max_concurrent_per_project: 3
+  # 全局并发槽上限（默认 6）
+  max_global_concurrent: 6
+  # 单作业超时秒数（默认 600）
+  job_timeout_seconds: 600
+  # 上传暂存包解压根目录（默认 data/codeaudit_uploads；2h TTL 引用感知自动清理）
+  upload_dir: "data/codeaudit_uploads"
+  # 上传原始包上限 MiB（默认 200）
+  upload_max_mb: 200
+  # 解压累计上限 MiB（默认 1024）
+  upload_extract_max_mb: 1024
+  # 解压文件数上限（默认 50000）
+  max_files: 50000
+  # 内置 LLM 引擎单作业最大调用次数（默认 15）
+  max_llm_calls_per_job: 15
