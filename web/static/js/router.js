@@ -404,6 +404,12 @@ async function initPage(pageId) {
                 refreshDashboard();
             }
             break;
+        case 'code-audit':
+            // 源码审计工作台：刷新项目选择器与作业列表，恢复轮询
+            if (typeof window.initCodeAuditPage === 'function') {
+                window.initCodeAuditPage();
+            }
+            break;
         case 'chat':
             // 恢复对话列表折叠状态（从其他页返回时保持用户选择）
             initConversationSidebarState();

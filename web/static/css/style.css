@@ -47284,3 +47284,165 @@ html[data-theme="dark"] .hitl-inline-approval.hitl-inline-approval--merged {
         animation: none;
     }
 }
+
+/* ============================================
+   源码审计（code-audit）工作台
+   ============================================ */
+.code-audit-degraded-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border: 1px solid #d79b00;
+    background: rgba(255, 193, 7, 0.12);
+    border-radius: 8px;
+    color: #8a6d00;
+    font-size: 13px;
+}
+html[data-theme="dark"] .code-audit-degraded-banner {
+    border-color: #8a6d00;
+    background: rgba(255, 193, 7, 0.08);
+    color: #ffd57a;
+}
+.code-audit-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-end;
+    padding: 14px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 10px;
+    margin-bottom: 14px;
+}
+.code-audit-field { display: flex; flex-direction: column; gap: 6px; min-width: 220px; }
+.code-audit-field label { font-size: 12px; opacity: 0.8; }
+.code-audit-field-wide { flex: 1 1 340px; }
+.code-audit-source-modes { display: flex; gap: 12px; align-items: center; }
+.ca-mode-label { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
+.code-audit-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ca-floor-label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.code-audit-plan-preview {
+    border: 1px dashed var(--border-color, #bbb);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+}
+.ca-plan-header { display: flex; align-items: center; gap: 10px; font-weight: 600; margin-bottom: 8px; }
+.ca-plan-warnings { margin: 6px 0; padding-left: 18px; color: #b36100; font-size: 13px; }
+.ca-plan-summary { margin: 6px 0 10px; font-size: 13px; }
+.ca-plan-steps-title { font-size: 13px; opacity: 0.85; margin-bottom: 6px; }
+.ca-plan-steps { display: flex; flex-direction: column; gap: 6px; }
+.ca-plan-step { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.ca-plan-step-action { flex: 1; }
+.ca-plan-step-tool { font-family: var(--mono-font, monospace); font-size: 12px; opacity: 0.7; }
+.ca-jobs-section h3, .code-audit-job-detail h3 { margin: 10px 0; }
+.code-audit-jobs-list { margin-bottom: 18px; }
+.ca-jobs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ca-jobs-table th, .ca-jobs-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color, #e5e5e5); vertical-align: top; }
+.ca-jobs-table th { font-size: 12px; opacity: 0.75; }
+.ca-col-main { width: 46%; }
+.ca-job-row:hover { background: rgba(127, 127, 127, 0.06); cursor: pointer; }
+.ca-job-row.ca-job-active { background: rgba(64, 132, 244, 0.10); }
+.ca-job-main { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ca-job-meta { display: flex; gap: 10px; margin-top: 4px; font-size: 12px; opacity: 0.75; flex-wrap: wrap; }
+.ca-job-id { font-family: var(--mono-font, monospace); font-size: 12px; }
+.ca-job-error { color: #c0392b; }
+.ca-job-requirement { font-size: 12px; opacity: 0.8; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-job-actions { display: flex; gap: 6px; }
+.code-audit-job-detail { border-top: 1px solid var(--border-color, #ddd); padding-top: 12px; }
+.ca-detail-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.ca-detail-stats { display: flex; gap: 18px; margin-bottom: 10px; flex-wrap: wrap; }
+.ca-stat-cell { display: flex; flex-direction: column; gap: 2px; }
+.ca-stat-label { font-size: 12px; opacity: 0.7; }
+.ca-stat-value { font-weight: 600; }
+.code-audit-job-logs {
+    max-height: 220px;
+    overflow: auto;
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: var(--mono-font, monospace);
+    font-size: 12px;
+    margin-bottom: 12px;
+}
+html[data-theme="dark"] .code-audit-job-logs { background: rgba(0, 0, 0, 0.3); }
+.ca-log-line { white-space: pre-wrap; word-break: break-all; }
+.code-audit-findings-header { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
+.code-audit-findings-list { display: flex; flex-direction: column; gap: 12px; }
+.ca-finding-card { border: 1px solid var(--border-color, #ddd); border-radius: 10px; padding: 12px 14px; }
+.ca-finding-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ca-finding-title { font-weight: 600; flex: 1; }
+.ca-finding-meta { display: flex; gap: 12px; margin: 6px 0; font-size: 12px; opacity: 0.8; flex-wrap: wrap; }
+.ca-finding-loc { font-family: var(--mono-font, monospace); }
+.ca-finding-snippet, .ca-finding-evidence {
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--mono-font, monospace);
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    margin: 6px 0;
+}
+html[data-theme="dark"] .ca-finding-snippet, html[data-theme="dark"] .ca-finding-evidence { background: rgba(0, 0, 0, 0.32); }
+.ca-finding-desc, .ca-finding-suggestion, .ca-finding-note { font-size: 13px; margin: 6px 0; }
+.ca-finding-review { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.ca-finding-note-input { flex: 1 1 200px; }
+.ca-empty { opacity: 0.6; font-size: 13px; padding: 12px 0; }
+
+/* 引擎徽标（三级真值表） */
+.ca-engine-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    border: 1px solid transparent;
+}
+.ca-engine-ocr { background: rgba(40, 167, 69, 0.14); color: #1c7c33; border-color: rgba(40, 167, 69, 0.4); }
+.ca-engine-llm { background: rgba(64, 132, 244, 0.12); color: #2b62c9; border-color: rgba(64, 132, 244, 0.4); }
+.ca-engine-demo { background: rgba(150, 150, 150, 0.16); color: #666; border-color: rgba(150, 150, 150, 0.45); }
+.ca-engine-degraded { border-style: dashed; }
+html[data-theme="dark"] .ca-engine-ocr { color: #7ee29a; }
+html[data-theme="dark"] .ca-engine-llm { color: #9db9ff; }
+html[data-theme="dark"] .ca-engine-demo { color: #b5b5b5; }
+
+/* 六态生命周期徽标 */
+.ca-status-badge {
+    display: inline-flex;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+}
+.ca-status-pending { background: rgba(150, 150, 150, 0.16); color: #777; }
+.ca-status-planning { background: rgba(108, 117, 125, 0.16); color: #5a6268; }
+.ca-status-running { background: rgba(64, 132, 244, 0.14); color: #2b62c9; }
+.ca-status-completed { background: rgba(40, 167, 69, 0.14); color: #1c7c33; }
+.ca-status-failed { background: rgba(220, 53, 69, 0.14); color: #c0392b; }
+.ca-status-cancelled { background: rgba(255, 193, 7, 0.16); color: #8a6d00; }
+html[data-theme="dark"] .ca-status-pending { color: #c0c0c0; }
+html[data-theme="dark"] .ca-status-planning { color: #c0c0c0; }
+html[data-theme="dark"] .ca-status-running { color: #9db9ff; }
+html[data-theme="dark"] .ca-status-completed { color: #7ee29a; }
+html[data-theme="dark"] .ca-status-failed { color: #ff9d9d; }
+html[data-theme="dark"] .ca-status-cancelled { color: #ffd57a; }
+
+/* 严重度徽标 */
+.ca-severity-badge { display: inline-flex; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.ca-severity-critical { background: rgba(220, 53, 69, 0.18); color: #a92834; }
+.ca-severity-high { background: rgba(240, 100, 30, 0.16); color: #b3541e; }
+.ca-severity-medium { background: rgba(255, 193, 7, 0.16); color: #8a6d00; }
+.ca-severity-low { background: rgba(64, 132, 244, 0.12); color: #2b62c9; }
+.ca-severity-info { background: rgba(150, 150, 150, 0.16); color: #666; }
+html[data-theme="dark"] .ca-severity-critical { color: #ff9d9d; }
+html[data-theme="dark"] .ca-severity-high { color: #ffb38a; }
+html[data-theme="dark"] .ca-severity-medium { color: #ffd57a; }
+html[data-theme="dark"] .ca-severity-low { color: #9db9ff; }
+html[data-theme="dark"] .ca-severity-info { color: #b5b5b5; }
+
+/* 发现处置状态 */
+.ca-finding-status { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: rgba(150, 150, 150, 0.16); }
+.ca-fstatus-confirmed { background: rgba(40, 167, 69, 0.14); color: #1c7c33; }
+.ca-fstatus-false_positive { background: rgba(150, 150, 150, 0.2); color: #777; }
+.ca-fstatus-fixed { background: rgba(64, 132, 244, 0.12); color: #2b62c9; }

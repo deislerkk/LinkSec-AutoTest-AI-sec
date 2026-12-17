@@ -75,6 +75,13 @@
         changeVulnerabilityStatus: 'vulnerability:write',
         bindVulnerabilityProject: 'vulnerability:write',
 
+        // 源码审计
+        codeAuditUploadFile: 'codeaudit:write',
+        codeAuditPreviewPlan: 'codeaudit:write',
+        codeAuditStartJob: 'codeaudit:write',
+        codeAuditCancelJob: 'codeaudit:write',
+        codeAuditSubmitFindingStatus: 'codeaudit:write',
+
         // 角色 / Skills / Agents
         showAddRoleModal: 'roles:write',
         saveRole: 'roles:write',
