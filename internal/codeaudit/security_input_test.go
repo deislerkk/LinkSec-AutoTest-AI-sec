@@ -183,12 +183,15 @@ func TestExtractArchiveSafelyStripsControlDirsAndAllowsEnvExample(t *testing.T) 
 	})
 
 	dest := filepath.Join(t.TempDir(), "extracted")
-	count, totalBytes, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "sample.zip", dest, DefaultExtractLimits())
+	count, totalBytes, skipped, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "sample.zip", dest, DefaultExtractLimits())
 	if err != nil {
 		t.Fatalf("ExtractArchiveSafely failed: %v", err)
 	}
 	if count != 3 || totalBytes <= 0 {
 		t.Fatalf("got count=%d bytes=%d, want 3 valid files", count, totalBytes)
+	}
+	if skipped != 5 {
+		t.Fatalf("v1.3.1 skipped_count = %d, want 5 stripped control-dir entries", skipped)
 	}
 
 	for _, forbidden := range []string{".ocr", ".opencodereview", ".opencode", ".git", ".github"} {
@@ -213,7 +216,7 @@ func TestExtractArchiveSafelyRejectsZipSlip(t *testing.T) {
 			{name: badName, body: []byte("package evil\n")},
 		})
 		dest := filepath.Join(t.TempDir(), "slip")
-		_, _, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "slip.zip", dest, DefaultExtractLimits())
+		_, _, _, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "slip.zip", dest, DefaultExtractLimits())
 		if !errors.Is(err, ErrArchivePathTraversal) {
 			t.Errorf("name=%q err=%v, want ErrArchivePathTraversal", badName, err)
 		}
@@ -230,7 +233,7 @@ func TestExtractArchiveSafelyRejectsSymlinkInZipAndTarGz(t *testing.T) {
 		{name: "link.go", body: []byte("/etc/passwd"), mode: fs.ModeSymlink | 0o777},
 	})
 	destZip := filepath.Join(t.TempDir(), "zipsym")
-	if _, _, err := ExtractArchiveSafely(bytes.NewReader(rawZip), int64(len(rawZip)), "sym.zip", destZip, DefaultExtractLimits()); !errors.Is(err, ErrArchiveUnsafeEntry) {
+	if _, _, _, err := ExtractArchiveSafely(bytes.NewReader(rawZip), int64(len(rawZip)), "sym.zip", destZip, DefaultExtractLimits()); !errors.Is(err, ErrArchiveUnsafeEntry) {
 		t.Fatalf("zip symlink err = %v, want ErrArchiveUnsafeEntry", err)
 	}
 
@@ -250,25 +253,71 @@ func TestExtractArchiveSafelyRejectsSymlinkInZipAndTarGz(t *testing.T) {
 	_ = gw.Close()
 
 	destTar := filepath.Join(t.TempDir(), "tarsym")
-	if _, _, err := ExtractArchiveSafely(bytes.NewReader(tarBuf.Bytes()), int64(tarBuf.Len()), "sym.tar.gz", destTar, DefaultExtractLimits()); !errors.Is(err, ErrArchiveUnsafeEntry) {
+	if _, _, _, err := ExtractArchiveSafely(bytes.NewReader(tarBuf.Bytes()), int64(tarBuf.Len()), "sym.tar.gz", destTar, DefaultExtractLimits()); !errors.Is(err, ErrArchiveUnsafeEntry) {
 		t.Fatalf("tar.gz symlink err = %v, want ErrArchiveUnsafeEntry", err)
 	}
 }
 
-func TestExtractArchiveSafelyRejectsDisallowedExtAndNulBinary(t *testing.T) {
-	// 1. 非白名单 .exe
-	rawExe := buildZipBytes(t, []struct {
+func TestExtractArchiveSafelySkipsNonWhitelistedAndKeepsHardIntercepts(t *testing.T) {
+	// 1. v1.3.1 方案 A：非白名单附带文件静默跳过不落盘（容量控制语义），不再整包拒绝
+	rawMixed := buildZipBytes(t, []struct {
 		name string
 		body []byte
 		mode fs.FileMode
 	}{
-		{name: "bin/dropper.exe", body: []byte("MZ-text-only")},
+		{name: ".gitignore", body: []byte("node_modules/\n")},
+		{name: "docs/logo.png", body: []byte("fakepng")},
+		{name: "src/main.go", body: []byte("package main\nfunc main() {}\n")},
 	})
-	if _, _, err := ExtractArchiveSafely(bytes.NewReader(rawExe), int64(len(rawExe)), "exe.zip", filepath.Join(t.TempDir(), "exe"), DefaultExtractLimits()); !errors.Is(err, ErrArchiveDisallowedFile) {
-		t.Fatalf(".exe err = %v, want ErrArchiveDisallowedFile", err)
+	destMixed := filepath.Join(t.TempDir(), "mixed")
+	count, _, skipped, err := ExtractArchiveSafely(bytes.NewReader(rawMixed), int64(len(rawMixed)), "mixed.zip", destMixed, DefaultExtractLimits())
+	if err != nil {
+		t.Fatalf("mixed archive failed: %v", err)
+	}
+	if count != 1 || skipped != 2 {
+		t.Fatalf("count=%d skipped=%d, want 1 written / 2 skipped", count, skipped)
+	}
+	if _, statErr := os.Stat(filepath.Join(destMixed, ".gitignore")); !os.IsNotExist(statErr) {
+		t.Errorf("skipped .gitignore must not land on disk, statErr=%v", statErr)
+	}
+	if _, statErr := os.Stat(filepath.Join(destMixed, "docs", "logo.png")); !os.IsNotExist(statErr) {
+		t.Errorf("skipped logo.png must not land on disk, statErr=%v", statErr)
 	}
 
-	// 2. 伪装为 .go 的含 NUL 字节二进制
+	// 2. Tier② v1.3.1 增补：readme / license 精确匹配与 dockerfile.* / makefile.* 前缀放行
+	rawTier2 := buildZipBytes(t, []struct {
+		name string
+		body []byte
+		mode fs.FileMode
+	}{
+		{name: "README", body: []byte("demo\n")},
+		{name: "LICENSE", body: []byte("MIT\n")},
+		{name: "Dockerfile.prod", body: []byte("FROM alpine\n")},
+		{name: "makefile.linux", body: []byte("all:\n")},
+	})
+	destTier2 := filepath.Join(t.TempDir(), "tier2")
+	count2, _, skipped2, err2 := ExtractArchiveSafely(bytes.NewReader(rawTier2), int64(len(rawTier2)), "tier2.zip", destTier2, DefaultExtractLimits())
+	if err2 != nil {
+		t.Fatalf("tier2 archive failed: %v", err2)
+	}
+	if count2 != 4 || skipped2 != 0 {
+		t.Fatalf("tier2 count=%d skipped=%d, want 4 written / 0 skipped", count2, skipped2)
+	}
+
+	// 3. 整包仅含非白名单文件：跳光后可审文件数为 0 → 400 ErrArchiveEmpty
+	rawGhost := buildZipBytes(t, []struct {
+		name string
+		body []byte
+		mode fs.FileMode
+	}{
+		{name: ".gitignore", body: []byte("x\n")},
+		{name: "logo.svg", body: []byte("<svg/>")},
+	})
+	if _, _, _, err := ExtractArchiveSafely(bytes.NewReader(rawGhost), int64(len(rawGhost)), "ghost.zip", filepath.Join(t.TempDir(), "ghost"), DefaultExtractLimits()); !errors.Is(err, ErrArchiveEmpty) {
+		t.Fatalf("all-skipped archive err = %v, want ErrArchiveEmpty", err)
+	}
+
+	// 4. 硬拦截不变：白名单内 512B NUL 伪装二进制仍整包拒绝并清盘
 	rawNul := buildZipBytes(t, []struct {
 		name string
 		body []byte
@@ -276,7 +325,7 @@ func TestExtractArchiveSafelyRejectsDisallowedExtAndNulBinary(t *testing.T) {
 	}{
 		{name: "main.go", body: []byte("package main\x00\x01\x02binary")},
 	})
-	if _, _, err := ExtractArchiveSafely(bytes.NewReader(rawNul), int64(len(rawNul)), "nul.zip", filepath.Join(t.TempDir(), "nulbin"), DefaultExtractLimits()); !errors.Is(err, ErrArchiveBinaryFile) {
+	if _, _, _, err := ExtractArchiveSafely(bytes.NewReader(rawNul), int64(len(rawNul)), "nul.zip", filepath.Join(t.TempDir(), "nulbin"), DefaultExtractLimits()); !errors.Is(err, ErrArchiveBinaryFile) {
 		t.Fatalf("NUL disguised .go err = %v, want ErrArchiveBinaryFile", err)
 	}
 }
@@ -291,7 +340,7 @@ func TestExtractArchiveSafelyRejectsWindowsReservedNames(t *testing.T) {
 			{name: badName, body: []byte("package x\n")},
 		})
 		dest := filepath.Join(t.TempDir(), "reserved")
-		if _, _, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "r.zip", dest, DefaultExtractLimits()); !errors.Is(err, ErrArchivePathTraversal) {
+		if _, _, _, err := ExtractArchiveSafely(bytes.NewReader(raw), int64(len(raw)), "r.zip", dest, DefaultExtractLimits()); !errors.Is(err, ErrArchivePathTraversal) {
 			t.Errorf("name=%q err=%v, want ErrArchivePathTraversal", badName, err)
 		}
 	}
@@ -308,7 +357,7 @@ func TestExtractArchiveSafelyRejects100xCompressionBomb(t *testing.T) {
 		{name: "bomb.txt", body: hugeText},
 	})
 	dest := filepath.Join(t.TempDir(), "bomb")
-	_, _, err := ExtractArchiveSafely(bytes.NewReader(rawBomb), int64(len(rawBomb)), "bomb.zip", dest, DefaultExtractLimits())
+	_, _, _, err := ExtractArchiveSafely(bytes.NewReader(rawBomb), int64(len(rawBomb)), "bomb.zip", dest, DefaultExtractLimits())
 	if !errors.Is(err, ErrArchiveBomb) {
 		t.Fatalf("100:1 bomb err = %v, want ErrArchiveBomb (raw=%d)", err, len(rawBomb))
 	}

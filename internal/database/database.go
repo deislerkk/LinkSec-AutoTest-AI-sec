@@ -357,6 +357,7 @@ func (db *DB) initTables() error {
 		dest_dir TEXT NOT NULL,
 		file_count INTEGER NOT NULL DEFAULT 0,
 		extracted_bytes INTEGER NOT NULL DEFAULT 0,
+		skipped_count INTEGER NOT NULL DEFAULT 0,
 		created_at TEXT NOT NULL,
 		expires_at TEXT NOT NULL
 	);`

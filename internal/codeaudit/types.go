@@ -306,7 +306,7 @@ type AuditFinding struct {
 	UpdatedAt     string `json:"updated_at"`
 }
 
-// UploadMeta 代码压缩包暂存元数据（契约 v1.3 §3.5 响应固定 5 字段）。
+// UploadMeta 代码压缩包暂存元数据（契约 v1.3.1 §3.5 响应固定 6 字段，新增 skipped_count）。
 type UploadMeta struct {
 	UploadID       string `json:"upload_id"`
 	ProjectID      string `json:"project_id"`
@@ -315,6 +315,7 @@ type UploadMeta struct {
 	DestDir        string `json:"-"`
 	FileCount      int    `json:"file_count"`
 	ExtractedBytes int64  `json:"extracted_bytes"`
+	SkippedCount   int    `json:"skipped_count"` // v1.3.1：控制目录剥离 + 非白名单静默跳过条目总数
 	CreatedAt      string `json:"-"`
 	ExpiresAt      string `json:"expires_at"`
 }

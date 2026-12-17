@@ -95,7 +95,7 @@ type Service struct {
 	uploadTTL            time.Duration
 	maxLLMCalls          int
 
-	gateway   *LoopbackMeteringGateway
+	gateway    *LoopbackMeteringGateway
 	blackboard BlackboardSink
 
 	globalSlots chan struct{}
@@ -273,7 +273,7 @@ func (s *Service) UploadArchive(ctx context.Context, projectID, actor, filename 
 	s.mu.Unlock()
 
 	destDir := filepath.Join(s.uploadDir, sanitizeLowerASCIIID(projectID), uploadID)
-	fileCount, extractedBytes, err := ExtractArchiveSafely(r, rawSize, filename, destDir, s.opts.ExtractLimits)
+	fileCount, extractedBytes, skippedCount, err := ExtractArchiveSafely(r, rawSize, filename, destDir, s.opts.ExtractLimits)
 	if err != nil {
 		return UploadMeta{}, err
 	}
@@ -286,6 +286,7 @@ func (s *Service) UploadArchive(ctx context.Context, projectID, actor, filename 
 		DestDir:        destDir,
 		FileCount:      fileCount,
 		ExtractedBytes: extractedBytes,
+		SkippedCount:   skippedCount,
 		CreatedAt:      nowStr,
 		ExpiresAt:      now.Add(s.uploadTTL).Format(TimeLayout),
 	}
@@ -495,6 +496,13 @@ func (s *Service) CreateJob(ctx context.Context, input CreateJobInput) (AuditJob
 	initLogs = append(initLogs, fmt.Sprintf("[%s] 作业已创建，选定执行引擎=%s (degraded=%t)", nowStr, eng.Name(), degraded))
 	for _, w := range dedupeStrings(append(engineWarnings, planWarnings...)) {
 		initLogs = append(initLogs, "[warn] "+w)
+	}
+	// v1.3.1 G1 要求①：upload 模式作业启动日志必须携带与 201 响应同源的剥离计数。
+	if repo.Mode == RepoModeUpload {
+		if u, uErr := s.store.GetUpload(repo.UploadID); uErr == nil && u.UploadID != "" {
+			initLogs = append(initLogs, fmt.Sprintf("[%s] 代码包 %s：%d 个文件落盘，%d 个条目剥离跳过（控制目录+非白名单）",
+				nowStr, u.UploadID, u.FileCount, u.SkippedCount))
+		}
 	}
 
 	job := AuditJob{

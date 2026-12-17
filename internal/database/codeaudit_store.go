@@ -343,11 +343,12 @@ func (s *CodeAuditStore) SaveUpload(u codeaudit.UploadMeta) error {
 	}
 	_, err := s.db.Exec(`
 		INSERT INTO code_audit_uploads (
-			upload_id, project_id, created_by, filename, dest_dir, file_count, extracted_bytes, created_at, expires_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			upload_id, project_id, created_by, filename, dest_dir, file_count, extracted_bytes, skipped_count, created_at, expires_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(upload_id) DO UPDATE SET
-			expires_at = excluded.expires_at`,
-		u.UploadID, u.ProjectID, u.CreatedBy, u.Filename, u.DestDir, u.FileCount, u.ExtractedBytes, u.CreatedAt, u.ExpiresAt,
+			expires_at = excluded.expires_at,
+			skipped_count = excluded.skipped_count`,
+		u.UploadID, u.ProjectID, u.CreatedBy, u.Filename, u.DestDir, u.FileCount, u.ExtractedBytes, u.SkippedCount, u.CreatedAt, u.ExpiresAt,
 	)
 	return err
 }
@@ -359,9 +360,9 @@ func (s *CodeAuditStore) GetUpload(id string) (codeaudit.UploadMeta, error) {
 	}
 	var u codeaudit.UploadMeta
 	err := s.db.QueryRow(`
-		SELECT upload_id, project_id, created_by, filename, dest_dir, file_count, extracted_bytes, created_at, expires_at
+		SELECT upload_id, project_id, created_by, filename, dest_dir, file_count, extracted_bytes, skipped_count, created_at, expires_at
 		FROM code_audit_uploads WHERE upload_id = ?`, id,
-	).Scan(&u.UploadID, &u.ProjectID, &u.CreatedBy, &u.Filename, &u.DestDir, &u.FileCount, &u.ExtractedBytes, &u.CreatedAt, &u.ExpiresAt)
+	).Scan(&u.UploadID, &u.ProjectID, &u.CreatedBy, &u.Filename, &u.DestDir, &u.FileCount, &u.ExtractedBytes, &u.SkippedCount, &u.CreatedAt, &u.ExpiresAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return codeaudit.UploadMeta{}, codeaudit.ErrUploadNotFound
@@ -376,7 +377,7 @@ func (s *CodeAuditStore) ListUploads(projectID string) ([]codeaudit.UploadMeta, 
 	if s.db == nil {
 		return nil, fmt.Errorf("database is nil")
 	}
-	query := `SELECT upload_id, project_id, created_by, filename, dest_dir, file_count, extracted_bytes, created_at, expires_at FROM code_audit_uploads`
+	query := `SELECT upload_id, project_id, created_by, filename, dest_dir, file_count, extracted_bytes, skipped_count, created_at, expires_at FROM code_audit_uploads`
 	var args []any
 	if strings.TrimSpace(projectID) != "" {
 		query += " WHERE project_id = ?"
@@ -392,7 +393,7 @@ func (s *CodeAuditStore) ListUploads(projectID string) ([]codeaudit.UploadMeta, 
 	var out []codeaudit.UploadMeta
 	for rows.Next() {
 		var u codeaudit.UploadMeta
-		if err := rows.Scan(&u.UploadID, &u.ProjectID, &u.CreatedBy, &u.Filename, &u.DestDir, &u.FileCount, &u.ExtractedBytes, &u.CreatedAt, &u.ExpiresAt); err != nil {
+		if err := rows.Scan(&u.UploadID, &u.ProjectID, &u.CreatedBy, &u.Filename, &u.DestDir, &u.FileCount, &u.ExtractedBytes, &u.SkippedCount, &u.CreatedAt, &u.ExpiresAt); err != nil {
 			return nil, err
 		}
 		out = append(out, u)

@@ -67,6 +67,8 @@ var exactAllowedBasenames = map[string]bool{
 	"makefile":    true,
 	"jenkinsfile": true,
 	"procfile":    true,
+	"readme":      true, // v1.3.1 Tier② 增补（无扩展名精确匹配）
+	"license":     true, // v1.3.1 Tier② 增补（无扩展名精确匹配）
 }
 
 var allowedSingleDotExts = map[string]bool{
@@ -94,10 +96,14 @@ func IsIgnoredControlPath(relPath string) bool {
 	return false
 }
 
-// IsAllowedSourceFile 按契约 v1.3 §3.5 三层顺序严格校验源码/配置文件白名单：
+// IsAllowedSourceFile 按契约 v1.3.1 §3.5 三层顺序严格校验源码/配置文件白名单：
 // ① *.env.example / .env.example 后缀特判（先于 filepath.Ext）；
-// ② 无扩展名精确匹配：dockerfile / makefile / jenkinsfile / procfile；
+// ② 无扩展名精确匹配（dockerfile / makefile / jenkinsfile / procfile / readme / license）
+//
+//	与构建变体前缀（dockerfile.* / makefile.*，v1.3.1 增补）；
+//
 // ③ 单点扩展名白名单集合。
+// 未命中者由调用方按 v1.3.1 方案 A 静默跳过（容量控制语义，非安全豁免）。
 func IsAllowedSourceFile(relPath string) bool {
 	slash := strings.ReplaceAll(strings.TrimSpace(relPath), `\`, "/")
 	slash = strings.TrimRight(slash, "/")
@@ -112,8 +118,11 @@ func IsAllowedSourceFile(relPath string) bool {
 	if base == ".env.example" || strings.HasSuffix(base, ".env.example") {
 		return true
 	}
-	// ② 无扩展名精确匹配
+	// ② 无扩展名精确匹配与构建变体前缀（v1.3.1）
 	if exactAllowedBasenames[base] {
+		return true
+	}
+	if strings.HasPrefix(base, "dockerfile.") || strings.HasPrefix(base, "makefile.") {
 		return true
 	}
 	// ③ 单点扩展名集合
@@ -125,18 +134,20 @@ func IsAllowedSourceFile(relPath string) bool {
 }
 
 // ExtractArchiveSafely 执行不可信代码包五重安全防护解压（支持 .zip / .tar.gz / .tgz / .tar）。
-// 任一步触发安全违规时立即中止并清理 destDir，确保污染文件零残留。
-func ExtractArchiveSafely(r io.Reader, rawSize int64, filename, destDir string, limits ExtractLimits) (fileCount int, extractedBytes int64, err error) {
+// 任一硬拦截（Zip-Slip / Symlink / 炸弹 / 白名单内 NUL 二进制）触发时立即中止并清理 destDir；
+// v1.3.1 方案 A：非白名单附带文件与控制目录条目静默跳过不落盘，计入 skippedCount（容量控制语义）。
+// 若跳过后落盘的有效可审源码文件数为 0，返回 ErrArchiveEmpty。
+func ExtractArchiveSafely(r io.Reader, rawSize int64, filename, destDir string, limits ExtractLimits) (fileCount int, extractedBytes int64, skippedCount int, err error) {
 	limits = limits.withDefaults()
 	if rawSize > limits.MaxRawBytes {
-		return 0, 0, fmt.Errorf("%w: 原始体积 %d 超出上限 %d", ErrArchiveBomb, rawSize, limits.MaxRawBytes)
+		return 0, 0, 0, fmt.Errorf("%w: 原始体积 %d 超出上限 %d", ErrArchiveBomb, rawSize, limits.MaxRawBytes)
 	}
 	absDest, err := filepath.Abs(destDir)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	if err := os.MkdirAll(absDest, 0o755); err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	defer func() {
 		if err != nil {
@@ -149,7 +160,7 @@ func ExtractArchiveSafely(r io.Reader, rawSize int64, filename, destDir string, 
 		defer cleanupTmp()
 	}
 	if prepErr != nil {
-		return 0, 0, prepErr
+		return 0, 0, 0, prepErr
 	}
 
 	state := &extractState{
@@ -161,29 +172,29 @@ func ExtractArchiveSafely(r io.Reader, rawSize int64, filename, destDir string, 
 	switch kind {
 	case "zip":
 		if err := extractZip(readerAt, effectiveRawSize, state); err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 	case "targz":
 		gz, gzErr := gzip.NewReader(streamReader)
 		if gzErr != nil {
-			return 0, 0, fmt.Errorf("%w: %v", ErrArchiveFormat, gzErr)
+			return 0, 0, 0, fmt.Errorf("%w: %v", ErrArchiveFormat, gzErr)
 		}
 		defer gz.Close()
 		if err := extractTar(tar.NewReader(gz), state); err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 	case "tar":
 		if err := extractTar(tar.NewReader(streamReader), state); err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 	default:
-		return 0, 0, ErrArchiveFormat
+		return 0, 0, 0, ErrArchiveFormat
 	}
 
 	if state.fileCount == 0 {
-		return 0, 0, ErrArchiveEmpty
+		return 0, 0, 0, ErrArchiveEmpty
 	}
-	return state.fileCount, state.extractedBytes, nil
+	return state.fileCount, state.extractedBytes, state.skippedCount, nil
 }
 
 type extractState struct {
@@ -192,6 +203,7 @@ type extractState struct {
 	limits         ExtractLimits
 	fileCount      int
 	extractedBytes int64
+	skippedCount   int // v1.3.1：控制目录剥离 + 非白名单静默跳过的条目总数
 }
 
 func prepareArchiveInput(r io.Reader, rawSize int64, filename string, maxRaw int64) (kind string, ra io.ReaderAt, size int64, sr io.Reader, cleanup func(), err error) {
@@ -276,13 +288,15 @@ func extractZip(ra io.ReaderAt, size int64, st *extractState) error {
 		if isDir || cleanRel == "" {
 			continue
 		}
-		// 4. 静默剥离 .git / .ocr / .opencodereview / .opencode / .github 控制目录
+		// 4. 静默剥离 .git / .ocr / .opencodereview / .opencode / .github 控制目录（计入 skipped）
 		if IsIgnoredControlPath(cleanRel) {
+			st.skippedCount++
 			continue
 		}
-		// 5a. 三层源码/配置白名单校验
+		// 5a. 三层白名单未命中 → v1.3.1 方案 A：静默跳过不落盘（容量控制语义，非安全豁免）
 		if !IsAllowedSourceFile(cleanRel) {
-			return fmt.Errorf("%w: %s", ErrArchiveDisallowedFile, cleanRel)
+			st.skippedCount++
+			continue
 		}
 
 		rc, err := zf.Open()
@@ -342,13 +356,15 @@ func extractTar(tr *tar.Reader, st *extractState) error {
 		if isDir || cleanRel == "" {
 			continue
 		}
-		// 4. 静默剥离控制目录
+		// 4. 静默剥离控制目录（计入 skipped）
 		if IsIgnoredControlPath(cleanRel) {
+			st.skippedCount++
 			continue
 		}
-		// 5a. 三层白名单校验
+		// 5a. 三层白名单未命中 → v1.3.1 方案 A：静默跳过不落盘
 		if !IsAllowedSourceFile(cleanRel) {
-			return fmt.Errorf("%w: %s", ErrArchiveDisallowedFile, cleanRel)
+			st.skippedCount++
+			continue
 		}
 		if err := st.writeEntryStream(cleanRel, tr); err != nil {
 			return err
@@ -415,7 +431,7 @@ func (st *extractState) writeEntryStream(cleanRel string, r io.Reader) error {
 		return fmt.Errorf("%w: %s", ErrArchivePathTraversal, cleanRel)
 	}
 
-	// 读取前 512 字节做 NUL 伪装二进制嗅探（契约 §3.5-5④）
+	// 读取前 512 字节做 NUL 伪装二进制嗅探（契约 v1.3.1 §3.5-5⑤：仅对白名单内拟落盘文件）
 	var head [512]byte
 	headN, headErr := io.ReadFull(r, head[:])
 	if headErr != nil && headErr != io.EOF && headErr != io.ErrUnexpectedEOF {

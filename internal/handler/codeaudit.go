@@ -61,6 +61,7 @@ func (a *dbCodeAuditProjectAccess) CanAccessProject(userID, scope, projectID str
 
 type codeAuditAuditor interface {
 	RecordOK(c *gin.Context, category, action, message, resourceType, resourceID string, detail map[string]interface{})
+	RecordSystem(e audit.Entry)
 }
 
 // CodeAuditHandler 承载 /api/code-audit/* 全部 7 条 HTTP 端点（契约 code-audit/api.md v1.3）。
@@ -92,6 +93,8 @@ func (h *CodeAuditHandler) SetAudit(a *audit.Service) {
 }
 
 // RecordJobFinish 供后台异步作业完成/失败回调触发 codeaudit_job_finish 审计落盘。
+// v1.3.1：异步回调无 HTTP 上下文，actor 必须显式取作业创建者（走 RecordSystem，
+// 否则空 Actor 会被审计层默认成 admin，导致归属失真）。
 func (h *CodeAuditHandler) RecordJobFinish(job codeaudit.AuditJob) {
 	if h == nil || h.auditor == nil {
 		return
@@ -99,15 +102,23 @@ func (h *CodeAuditHandler) RecordJobFinish(job codeaudit.AuditJob) {
 	if job.Status == codeaudit.StatusCancelled {
 		return
 	}
-	h.auditor.RecordOK(nil, auditCategoryCodeAudit, auditActionCodeAuditJobFinish,
-		"源码审计作业执行结束", "code_audit_job", job.ID, map[string]interface{}{
+	h.auditor.RecordSystem(audit.Entry{
+		Category:     auditCategoryCodeAudit,
+		Action:       auditActionCodeAuditJobFinish,
+		Result:       "success",
+		Actor:        job.CreatedBy,
+		Message:      "源码审计作业执行结束",
+		ResourceType: "code_audit_job",
+		ResourceID:   job.ID,
+		Detail: map[string]interface{}{
 			"project_id":     job.ProjectID,
 			"status":         job.Status,
 			"engine":         job.Engine,
 			"degraded":       job.Degraded,
 			"findings_count": job.Stats.FindingsCount,
 			"tokens_used":    job.Stats.TokensUsed,
-		})
+		},
+	})
 }
 
 type planHTTPRequest struct {
@@ -394,6 +405,7 @@ func (h *CodeAuditHandler) Upload(c *gin.Context) {
 				"project_id":      meta.ProjectID,
 				"file_count":      meta.FileCount,
 				"extracted_bytes": meta.ExtractedBytes,
+				"skipped_count":   meta.SkippedCount,
 			})
 	}
 	c.JSON(http.StatusCreated, meta)

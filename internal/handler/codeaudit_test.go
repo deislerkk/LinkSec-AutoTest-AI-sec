@@ -11,10 +11,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"linksec-ai/internal/audit"
 	"linksec-ai/internal/codeaudit"
 	"linksec-ai/internal/config"
 	"linksec-ai/internal/database"
@@ -47,6 +49,7 @@ type recordedCAAudit struct {
 	action   string
 	resType  string
 	resID    string
+	actor    string
 }
 
 type fakeCAAuditor struct {
@@ -63,6 +66,30 @@ func (a *fakeCAAuditor) RecordOK(c *gin.Context, category, action, message, reso
 		resType:  resourceType,
 		resID:    resourceID,
 	})
+}
+
+func (a *fakeCAAuditor) RecordSystem(e audit.Entry) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.calls = append(a.calls, recordedCAAudit{
+		category: e.Category,
+		action:   e.Action,
+		resType:  e.ResourceType,
+		resID:    e.ResourceID,
+		actor:    e.Actor,
+	})
+}
+
+func (a *fakeCAAuditor) finishActors() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]string, 0, len(a.calls))
+	for _, c := range a.calls {
+		if c.action == "codeaudit_job_finish" {
+			out = append(out, c.actor)
+		}
+	}
+	return out
 }
 
 func (a *fakeCAAuditor) actions() []string {
@@ -218,6 +245,11 @@ func makeTestZipMultipart(t *testing.T, projectID string) (*bytes.Buffer, string
 		t.Fatal(err)
 	}
 	_, _ = fw.Write([]byte("package src\n"))
+	// v1.3.1：附带非白名单文件（静默跳过，计入 skipped_count）
+	fwSkip, _ := zw.Create(".gitignore")
+	_, _ = fwSkip.Write([]byte("node_modules/\n"))
+	fwLogo, _ := zw.Create("docs/logo.png")
+	_, _ = fwLogo.Write([]byte("fakepng"))
 	_ = zw.Close()
 
 	var body bytes.Buffer
@@ -257,13 +289,19 @@ func TestCodeAuditSevenEndpointsLifecycleAndAuditEvents(t *testing.T) {
 	if err := json.Unmarshal(wUp.Body.Bytes(), &upMap); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"upload_id", "project_id", "file_count", "extracted_bytes", "expires_at"} {
+	for _, k := range []string{"upload_id", "project_id", "file_count", "extracted_bytes", "expires_at", "skipped_count"} {
 		if _, ok := upMap[k]; !ok {
 			t.Errorf("uploads 201 missing field %q: %v", k, upMap)
 		}
 	}
-	if len(upMap) != 5 {
-		t.Errorf("uploads 201 should contain exact 5 fields, got %d: %v", len(upMap), upMap)
+	if len(upMap) != 6 {
+		t.Errorf("uploads 201 should contain exact 6 fields (v1.3.1 +skipped_count), got %d: %v", len(upMap), upMap)
+	}
+	if upMap["skipped_count"] != float64(2) {
+		t.Errorf("uploads 201 skipped_count = %v, want 2 (.gitignore + docs/logo.png)", upMap["skipped_count"])
+	}
+	if upMap["file_count"] != float64(1) {
+		t.Errorf("uploads 201 file_count = %v, want 1", upMap["file_count"])
 	}
 	uploadID, _ := upMap["upload_id"].(string)
 
@@ -320,6 +358,18 @@ func TestCodeAuditSevenEndpointsLifecycleAndAuditEvents(t *testing.T) {
 	}
 	if detailMap["status"] != codeaudit.StatusCompleted {
 		t.Fatalf("job did not complete: %v", detailMap)
+	}
+
+	// v1.3.1 G1 要求①：作业日志必须携带剥离计数行
+	logArr, _ := detailMap["logs"].([]any)
+	hasSkipLog := false
+	for _, l := range logArr {
+		if s, ok := l.(string); ok && strings.Contains(s, "剥离跳过") && strings.Contains(s, "2 个") {
+			hasSkipLog = true
+		}
+	}
+	if !hasSkipLog {
+		t.Errorf("job logs must carry skipped_count line (2 skipped), got %v", logArr)
 	}
 
 	// 4. GET /api/code-audit/jobs → 200 OK 且列表摘要不含 findings 与 logs
@@ -620,5 +670,64 @@ func TestCodeAuditUploadRejectsOversizedBodyBeforeSpooling(t *testing.T) {
 	env.router.ServeHTTP(w, req)
 	if w.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized upload status = %d, want 413: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestCodeAuditJobFinishAuditAttributedToCreator(t *testing.T) {
+	eng := &handlerBlockingEngine{
+		name:     codeaudit.EngineLLM,
+		degraded: true,
+		findings: []codeaudit.AuditFinding{
+			{File: "src/app.go", LineStart: 1, LineEnd: 1, Severity: codeaudit.SeverityMedium, Category: codeaudit.CategoryXSS, Title: "反射型 XSS", Confidence: codeaudit.ConfidenceLikely},
+		},
+	}
+	env := setupCodeAuditHandlerTest(t, eng, 3)
+
+	// alice（own Scope）创建作业并等待完成：job_finish 审计 actor 必须是 alice 而非默认 admin
+	payload, _ := json.Marshal(map[string]any{
+		"project_id":  "proj-1",
+		"requirement": "alice 的审计",
+		"repo":        map[string]any{"mode": "server_path", "path": env.repoDir},
+	})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/code-audit/jobs", bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Test-UserID", "u-own-a")
+	req.Header.Set("X-Test-Username", "alice")
+	req.Header.Set("X-Test-Scope", database.RBACScopeOwn)
+	env.router.ServeHTTP(w, req)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("alice CreateJob = %d: %s", w.Code, w.Body.String())
+	}
+	var job codeaudit.AuditJob
+	_ = json.Unmarshal(w.Body.Bytes(), &job)
+
+	deadline := time.Now().Add(2 * time.Second)
+	completed := false
+	for time.Now().Before(deadline) {
+		wd := httptest.NewRecorder()
+		reqd := httptest.NewRequest(http.MethodGet, "/api/code-audit/jobs/"+job.ID, nil)
+		env.router.ServeHTTP(wd, reqd)
+		var dm map[string]any
+		_ = json.Unmarshal(wd.Body.Bytes(), &dm)
+		if dm["status"] == codeaudit.StatusCompleted {
+			completed = true
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !completed {
+		t.Fatalf("alice job did not complete: id=%s", job.ID)
+	}
+	time.Sleep(30 * time.Millisecond) // 等待 OnJobFinish 异步回调落定
+
+	actors := env.auditor.finishActors()
+	if len(actors) == 0 {
+		t.Fatalf("no codeaudit_job_finish audit event recorded, calls=%v", env.auditor.actions())
+	}
+	for _, actor := range actors {
+		if actor != "alice" {
+			t.Errorf("job_finish audit actor = %q, want %q (job creator, not default admin)", actor, "alice")
+		}
 	}
 }
