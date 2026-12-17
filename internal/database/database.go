@@ -1159,6 +1159,9 @@ func (db *DB) initTables() error {
 	if err := db.migrateToolExecutionsPartialOutputColumns(); err != nil {
 		db.logger.Warn("迁移tool_executions partial output字段失败", zap.Error(err))
 	}
+	if err := db.migrateCodeAuditUploadsTable(); err != nil {
+		db.logger.Warn("迁移code_audit_uploads表失败", zap.Error(err))
+	}
 	if err := db.migrateRBACOwnershipColumns(); err != nil {
 		db.logger.Warn("迁移RBAC资源归属字段失败", zap.Error(err))
 	}
@@ -1857,6 +1860,14 @@ func (db *DB) migrateWebshellConnectionsTable() error {
 
 func (db *DB) migrateC2ListenersTable() error {
 	return db.addColumnIfMissing("c2_listeners", "project_id", "ALTER TABLE c2_listeners ADD COLUMN project_id TEXT")
+}
+
+// migrateCodeAuditUploadsTable 保持由 15693f3..479e3e7 初始化的库与 v1.3.1 兼容：
+// skipped_count 列当时仅存在于 CREATE TABLE 定义，旧库需要补列，否则
+// SaveUpload/GetUpload/ListUploads 将因 "no such column" 全部失败（review-codeaudit-01 阻塞 3）。
+func (db *DB) migrateCodeAuditUploadsTable() error {
+	return db.addColumnIfMissing("code_audit_uploads", "skipped_count",
+		"ALTER TABLE code_audit_uploads ADD COLUMN skipped_count INTEGER NOT NULL DEFAULT 0")
 }
 
 // NewKnowledgeDB 创建知识库数据库连接（只包含知识库相关的表）
