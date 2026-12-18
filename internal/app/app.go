@@ -489,6 +489,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	codeAuditHandler.SetAudit(auditSvc)
 	toolsInspectHandler := handler.NewToolsInspectHandler(toolsinspect.NewService(toolsinspect.Default(), toolsinspect.ExecProber{}), log.Logger)
 	toolsInspectHandler.SetAudit(auditSvc)
+	componentsHandler := handler.NewComponentsHandler(database.NewComponentsStore(db), cfg, handler.NewDBComponentsProjectAccess(db))
 	vulnerabilityHandler := handler.NewVulnerabilityHandler(db, log.Logger)
 	assetHandler := handler.NewAssetHandler(db, log.Logger)
 	projectHandler := handler.NewProjectHandler(db, log.Logger)
@@ -670,6 +671,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		usageHandler,
 		codeAuditHandler,
 		toolsInspectHandler,
+		componentsHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
 		assetHandler,
@@ -988,6 +990,7 @@ func setupRoutes(
 	usageHandler *handler.UsageHandler,
 	codeAuditHandler *handler.CodeAuditHandler,
 	toolsInspectHandler *handler.ToolsInspectHandler,
+	componentsHandler *handler.ComponentsHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
 	assetHandler *handler.AssetHandler,
@@ -1158,8 +1161,8 @@ func setupRoutes(
 		protected.POST("/code-audit/uploads", codeAuditHandler.Upload)
 		protected.GET("/tools/status", toolsInspectHandler.Status)
 		protected.POST("/tools/repair-all", toolsInspectHandler.RepairAll)
-		protected.GET("/components", reserved.Stub("components", "组件台账列表"))
-		protected.GET("/components/stats", reserved.Stub("components", "组件统计"))
+		protected.GET("/components", componentsHandler.List)
+		protected.GET("/components/stats", componentsHandler.Stats)
 		protected.GET("/approvals", reserved.Stub("approvals", "审批单列表"))
 		protected.POST("/approvals/:id/approve", reserved.Stub("approvals", "审批通过（职责分离）"))
 		protected.POST("/approvals/:id/deny", reserved.Stub("approvals", "审批驳回"))
