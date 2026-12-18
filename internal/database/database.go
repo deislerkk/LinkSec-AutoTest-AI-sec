@@ -362,6 +362,22 @@ func (db *DB) initTables() error {
 		expires_at TEXT NOT NULL
 	);`
 
+	// 组件台账（v1.0，契约 components/api.md）：无阻塞外键表
+	createComponentsTable := `
+	CREATE TABLE IF NOT EXISTS components (
+		id TEXT PRIMARY KEY,
+		project_id TEXT NOT NULL,
+		host TEXT NOT NULL,
+		port INTEGER NOT NULL DEFAULT 0,
+		proto TEXT NOT NULL DEFAULT 'tcp',
+		name TEXT NOT NULL,
+		version TEXT NOT NULL DEFAULT '',
+		vuln_ids TEXT NOT NULL DEFAULT '[]',
+		source TEXT NOT NULL DEFAULT 'scan',
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	);`
+
 	// 创建工具执行记录表
 	createToolExecutionsTable := `
 	CREATE TABLE IF NOT EXISTS tool_executions (
@@ -950,6 +966,8 @@ func (db *DB) initTables() error {
 	CREATE INDEX IF NOT EXISTS idx_code_audit_jobs_creator ON code_audit_jobs(project_id, created_by);
 	CREATE INDEX IF NOT EXISTS idx_code_audit_findings_job ON code_audit_findings(job_id);
 	CREATE INDEX IF NOT EXISTS idx_code_audit_uploads_project_exp ON code_audit_uploads(project_id, expires_at);
+	CREATE INDEX IF NOT EXISTS idx_components_project_host ON components(project_id, host);
+	CREATE UNIQUE INDEX IF NOT EXISTS uq_components_dedup ON components(project_id, host, port, name);
 	`
 
 	if _, err := db.Exec(createConversationsTable); err != nil {
@@ -989,6 +1007,10 @@ func (db *DB) initTables() error {
 		if _, err := db.Exec(ddl); err != nil {
 			return fmt.Errorf("创建%s表失败: %w", tableName, err)
 		}
+	}
+
+	if _, err := db.Exec(createComponentsTable); err != nil {
+		return fmt.Errorf("创建components表失败: %w", err)
 	}
 
 	if _, err := db.Exec(createToolExecutionsTable); err != nil {
