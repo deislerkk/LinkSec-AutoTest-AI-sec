@@ -2911,16 +2911,97 @@
                     <div class="page-header">
                         <h2 data-i18n="tokenUsage.title">Token 计量</h2>
                     </div>
-                    <div class="page-content">
-                        <div class="reserved-feature-card">
-                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
-                            <p class="reserved-feature-desc" data-i18n="tokenUsage.reservedDesc">按项目维度归集模型调用的 Token 用量（输入 / 缓存命中 / 缓存写入 / 输出 / 推理 / 合计），按生效日期版本化的单价表派生金额，实测与估算分列。本页预留端点：</p>
-                            <ul class="reserved-feature-endpoints">
-                                <li>GET /api/usage</li>
-                                <li>GET /api/usage/entries</li>
-                                <li>GET /api/usage/prices</li>
-                                <li>PUT /api/usage/prices</li>
-                            </ul>
+                    <div class="page-content tu-page">
+                        <div class="tu-toolbar">
+                            <label class="tu-filter-item">
+                                <span data-i18n="tokenUsage.colProject">项目</span>
+                                <select id="tu-project-select" class="form-control">
+                                    <option value="" data-i18n="tokenUsage.projectAll">全部项目</option>
+                                </select>
+                            </label>
+                            <label class="tu-filter-item">
+                                <span data-i18n="tokenUsage.fromDate">起始日</span>
+                                <input id="tu-from-input" type="date" class="form-control" />
+                            </label>
+                            <label class="tu-filter-item">
+                                <span data-i18n="tokenUsage.toDate">结束日</span>
+                                <input id="tu-to-input" type="date" class="form-control" />
+                            </label>
+                            <label class="tu-filter-item">
+                                <span data-i18n="tokenUsage.bucket">分桶</span>
+                                <select id="tu-bucket-select" class="form-control">
+                                    <option value="day" data-i18n="tokenUsage.bucketDay">按天</option>
+                                    <option value="month" data-i18n="tokenUsage.bucketMonth">按月</option>
+                                </select>
+                            </label>
+                            <button id="tu-refresh-btn" type="button" class="btn-primary" data-i18n="tokenUsage.refresh">刷新</button>
+                            <span id="tu-loading-indicator" class="tu-loading-indicator" hidden role="status" aria-live="polite"></span>
+                        </div>
+
+                        <div id="tu-status-banner" class="tu-status-banner" hidden role="alert"></div>
+                        <div id="tu-range-meta" class="tu-range-meta"></div>
+                        <div id="tu-kpi-grid" class="tu-kpi-grid"></div>
+                        <div id="tu-legacy-banner" class="tu-legacy-banner" hidden></div>
+
+                        <div class="tu-tabs" role="tablist">
+                            <button type="button" class="tu-tab-btn active" data-tu-tab="projects" data-i18n="tokenUsage.tabProjects">按项目</button>
+                            <button type="button" class="tu-tab-btn" data-tu-tab="models" data-i18n="tokenUsage.tabModels">按模型</button>
+                            <button type="button" class="tu-tab-btn" data-tu-tab="kinds" data-i18n="tokenUsage.tabKinds">按用途</button>
+                            <button type="button" class="tu-tab-btn" data-tu-tab="unpriced" data-i18n="tokenUsage.tabUnpriced">待定价模型</button>
+                            <button type="button" class="tu-tab-btn" data-tu-tab="series" data-i18n="tokenUsage.tabSeries">时间序列</button>
+                            <button type="button" class="tu-tab-btn" data-tu-tab="entries" data-i18n="tokenUsage.tabEntries">调用明细</button>
+                            <button type="button" class="tu-tab-btn" data-tu-tab="prices" data-i18n="tokenUsage.tabPrices">单价表</button>
+                        </div>
+
+                        <div id="tu-report-panel" class="tu-panel"></div>
+
+                        <div id="tu-entries-panel" class="tu-panel" hidden>
+                            <div class="tu-entries-toolbar">
+                                <select id="tu-entry-kind-filter" class="form-control">
+                                    <option value="" data-i18n="tokenUsage.allKinds">全部用途</option>
+                                    <option value="analysis" data-i18n="tokenUsage.kindAnalysis">对话分析</option>
+                                    <option value="chain_analysis" data-i18n="tokenUsage.kindChainAnalysis">攻击链分析</option>
+                                    <option value="orchestration" data-i18n="tokenUsage.kindOrchestration">任务编排</option>
+                                    <option value="code_audit" data-i18n="tokenUsage.kindCodeAudit">源码审计</option>
+                                </select>
+                                <input id="tu-entry-model-filter" type="text" class="form-control" placeholder="Model" data-i18n="tokenUsage.filterModelPlaceholder" data-i18n-attr="placeholder" />
+                                <input id="tu-entry-actor-filter" type="text" class="form-control" placeholder="Actor" data-i18n="tokenUsage.filterActorPlaceholder" data-i18n-attr="placeholder" />
+                                <button id="tu-entries-search-btn" type="button" class="btn-secondary" data-i18n="common.search">搜索</button>
+                                <span id="tu-entries-retained-meta" class="tu-retained-meta"></span>
+                            </div>
+                            <div id="tu-entries-table-box"></div>
+                            <div class="tu-entries-footer">
+                                <button id="tu-entries-more-btn" type="button" class="btn-secondary" hidden data-i18n="tokenUsage.loadMore">加载更多</button>
+                            </div>
+                        </div>
+
+                        <div id="tu-prices-panel" class="tu-panel" hidden>
+                            <div class="tu-prices-toolbar">
+                                <label class="tu-filter-item">
+                                    <span data-i18n="tokenUsage.currencyLabel">币种</span>
+                                    <input id="tu-prices-currency" type="text" class="form-control tu-currency-input" value="CNY" maxlength="8" />
+                                </label>
+                                <span id="tu-prices-updated" class="tu-retained-meta"></span>
+                                <div class="tu-prices-actions">
+                                    <button id="tu-prices-add-btn" type="button" class="btn-secondary" data-require-permission="usage:write" data-i18n="tokenUsage.addPriceRow">新增一行</button>
+                                    <button id="tu-prices-save-btn" type="button" class="btn-primary" data-require-permission="usage:write" data-i18n="tokenUsage.savePrices">保存单价表</button>
+                                </div>
+                            </div>
+                            <div class="tu-table-wrap">
+                                <table class="tu-table">
+                                    <thead>
+                                        <tr>
+                                            <th data-i18n="tokenUsage.colModel">模型</th>
+                                            <th data-i18n="tokenUsage.colEffectiveFrom">生效日期 (YYYY-MM-DD)</th>
+                                            <th data-i18n="tokenUsage.colPriceInput">输入单价 (/1M)</th>
+                                            <th data-i18n="tokenUsage.colPriceCached">缓存命中 (/1M，可空)</th>
+                                            <th data-i18n="tokenUsage.colPriceOutput">输出单价 (/1M)</th>
+                                            <th data-i18n="tokenUsage.colAction">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tu-prices-tbody"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -3004,14 +3085,47 @@
                     <div class="page-header">
                         <h2 data-i18n="toolsInspect.title">工具巡检</h2>
                     </div>
-                    <div class="page-content">
-                        <div class="reserved-feature-card">
-                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
-                            <p class="reserved-feature-desc" data-i18n="toolsInspect.reservedDesc">渗透工具链健康度巡检：遍历工具配方检测安装状态，生成修复命令，支持一键修复。本页预留端点：</p>
-                            <ul class="reserved-feature-endpoints">
-                                <li>GET /api/tools/status</li>
-                                <li>POST /api/tools/repair-all</li>
-                            </ul>
+                    <div class="page-content ti-page">
+                        <div class="ti-toolbar">
+                            <button id="ti-refresh-btn" type="button" class="btn-primary" data-i18n="toolsInspect.refresh">刷新巡检</button>
+                            <button id="ti-repair-btn" type="button" class="btn-secondary" data-require-permission="tools:write" data-i18n="toolsInspect.repairAll">生成修复指引</button>
+                        </div>
+
+                        <div id="ti-loading-banner" class="ti-loading-banner" hidden role="status" aria-live="polite" data-i18n="toolsInspect.loadingHint">正在逐项探测工具链状态，缺失工具较多时串行探测可能需要数十秒，请稍候…</div>
+                        <div id="ti-error-banner" class="ti-error-banner" hidden role="alert"></div>
+
+                        <div class="ti-kpi-grid">
+                            <div class="ti-kpi-card">
+                                <div class="ti-kpi-label" data-i18n="toolsInspect.totalTools">工具总数</div>
+                                <div id="ti-kpi-total" class="ti-kpi-value">—</div>
+                            </div>
+                            <div class="ti-kpi-card ti-kpi-ok">
+                                <div class="ti-kpi-label" data-i18n="toolsInspect.availableCount">已就绪</div>
+                                <div id="ti-kpi-available" class="ti-kpi-value">—</div>
+                            </div>
+                            <div class="ti-kpi-card ti-kpi-missing">
+                                <div class="ti-kpi-label" data-i18n="toolsInspect.missingCount">缺失</div>
+                                <div id="ti-kpi-missing" class="ti-kpi-value">—</div>
+                            </div>
+                        </div>
+
+                        <div id="ti-missing-banner" class="ti-missing-banner" hidden></div>
+                        <div id="ti-repair-panel" class="ti-repair-panel" hidden></div>
+
+                        <div class="ti-table-wrap">
+                            <table class="ti-table">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="toolsInspect.colTool">工具</th>
+                                        <th data-i18n="toolsInspect.colDesc">用途说明</th>
+                                        <th data-i18n="toolsInspect.colStatus">状态</th>
+                                        <th data-i18n="toolsInspect.colVersion">版本</th>
+                                        <th data-i18n="toolsInspect.colPath">路径</th>
+                                        <th data-i18n="toolsInspect.colInstallCmd">安装命令参考</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ti-tools-tbody"></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -7081,6 +7195,8 @@
     <script src="/static/js/rbac.js"></script>
     <script src="/static/js/c2.js"></script>
     <script src="/static/js/code-audit.js?v=20261217-1"></script>
+    <script src="/static/js/token-usage.js?v=20261218-1"></script>
+    <script src="/static/js/tools-inspect.js?v=20261218-1"></script>
     <script src="/static/js/rbac-guards.js?v=20260717-1"></script>
 </body>
 </html>

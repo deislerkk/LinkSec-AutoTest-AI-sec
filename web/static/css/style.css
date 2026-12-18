@@ -47446,3 +47446,95 @@ html[data-theme="dark"] .ca-severity-info { color: #b5b5b5; }
 .ca-fstatus-confirmed { background: rgba(40, 167, 69, 0.14); color: #1c7c33; }
 .ca-fstatus-false_positive { background: rgba(150, 150, 150, 0.2); color: #777; }
 .ca-fstatus-fixed { background: rgba(64, 132, 244, 0.12); color: #2b62c9; }
+
+/* ══════════ Token 计量工作台（P3 转正） ══════════ */
+.tu-page { display: flex; flex-direction: column; gap: 14px; }
+.tu-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.tu-filter-item { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.tu-loading-indicator { font-size: 12px; color: var(--primary-color, #0066ff); padding: 6px 10px; border-radius: 6px; background: rgba(0, 102, 255, 0.08); }
+.tu-status-banner { padding: 10px 12px; border-radius: 8px; font-size: 13px; border: 1px solid var(--border-color, #ddd); }
+.tu-status-error { background: rgba(220, 53, 69, 0.12); color: #b91c1c; border-color: rgba(220, 53, 69, 0.35); }
+.tu-status-success { background: rgba(34, 197, 94, 0.12); color: #15803d; border-color: rgba(34, 197, 94, 0.35); }
+.tu-range-meta { font-size: 12px; opacity: 0.78; }
+.tu-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.tu-kpi-card { border: 1px solid var(--border-color, #ddd); border-radius: 10px; padding: 14px 16px; background: var(--card-bg, #fff); display: flex; flex-direction: column; gap: 10px; }
+.tu-kpi-head { display: flex; justify-content: space-between; align-items: center; }
+.tu-kpi-title { font-weight: 600; font-size: 14px; }
+.tu-kpi-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: rgba(64, 132, 244, 0.12); color: #2b62c9; }
+.tu-kpi-estimated .tu-kpi-badge { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+.tu-kpi-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tu-kpi-label { font-size: 12px; opacity: 0.72; }
+.tu-kpi-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tu-kpi-breakdown { display: flex; flex-wrap: wrap; gap: 6px; }
+.tu-breakdown-chip { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(127, 127, 127, 0.1); }
+.tu-breakdown-warn { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.tu-legacy-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #92400e; }
+html[data-theme="dark"] .tu-legacy-banner { color: #fcd34d; }
+.tu-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border-color, #ddd); padding-bottom: 8px; }
+.tu-tab-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
+.tu-tab-btn.active { background: rgba(0, 102, 255, 0.12); color: #0066ff; border-color: rgba(0, 102, 255, 0.3); font-weight: 600; }
+html[data-theme="dark"] .tu-tab-btn.active { color: #7db4ff; }
+.tu-panel { display: flex; flex-direction: column; gap: 12px; }
+.tu-panel[hidden] { display: none; }
+.tu-table-wrap { overflow-x: auto; border: 1px solid var(--border-color, #ddd); border-radius: 10px; }
+.tu-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tu-table th, .tu-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color, #e5e5e5); }
+.tu-table th { font-size: 12px; opacity: 0.78; white-space: nowrap; }
+.tu-empty-cell { text-align: center; opacity: 0.65; padding: 20px 10px; }
+.tu-badge { display: inline-flex; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+.tu-badge-ok { background: rgba(34, 197, 94, 0.14); color: #15803d; }
+.tu-badge-warn { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.tu-badge-muted { background: rgba(148, 163, 184, 0.2); color: #64748b; }
+html[data-theme="dark"] .tu-badge-ok { color: #86efac; }
+html[data-theme="dark"] .tu-badge-warn { color: #fcd34d; }
+.tu-series-bar-track { min-width: 110px; height: 8px; border-radius: 4px; background: rgba(127, 127, 127, 0.16); overflow: hidden; }
+.tu-series-bar-fill { height: 100%; border-radius: 4px; background: #0066ff; }
+.tu-entries-toolbar, .tu-prices-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tu-retained-meta { font-size: 12px; opacity: 0.75; margin-left: auto; }
+.tu-entries-footer { display: flex; justify-content: center; padding-top: 4px; }
+.tu-prices-actions { display: flex; gap: 8px; }
+.tu-currency-input { width: 90px; }
+.tu-price-input { min-width: 110px; }
+
+/* ══════════ 工具巡检工作台（P3 转正） ══════════ */
+.ti-page { display: flex; flex-direction: column; gap: 14px; }
+.ti-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ti-loading-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(0, 102, 255, 0.1); border: 1px solid rgba(0, 102, 255, 0.3); color: #1d4ed8; }
+html[data-theme="dark"] .ti-loading-banner { color: #93c5fd; }
+.ti-error-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.35); color: #b91c1c; }
+.ti-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.ti-kpi-card { border: 1px solid var(--border-color, #ddd); border-radius: 10px; padding: 14px 16px; background: var(--card-bg, #fff); }
+.ti-kpi-label { font-size: 12px; opacity: 0.72; }
+.ti-kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.ti-kpi-ok .ti-kpi-value { color: #15803d; }
+.ti-kpi-missing .ti-kpi-value { color: #b45309; }
+html[data-theme="dark"] .ti-kpi-ok .ti-kpi-value { color: #86efac; }
+html[data-theme="dark"] .ti-kpi-missing .ti-kpi-value { color: #fcd34d; }
+.ti-missing-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #92400e; }
+html[data-theme="dark"] .ti-missing-banner { color: #fcd34d; }
+.ti-repair-panel { border: 1px solid var(--border-color, #ddd); border-radius: 10px; padding: 14px 16px; background: var(--card-bg, #fff); display: flex; flex-direction: column; gap: 8px; }
+.ti-repair-title { font-weight: 600; font-size: 14px; }
+.ti-repair-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.ti-repair-chip { font-size: 12px; padding: 2px 10px; border-radius: 10px; background: rgba(127, 127, 127, 0.12); }
+.ti-repair-chip-warn { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+html[data-theme="dark"] .ti-repair-chip-warn { color: #fcd34d; }
+.ti-repair-summary, .ti-repair-honest-note { margin: 0; font-size: 13px; }
+.ti-repair-honest-note { opacity: 0.78; font-size: 12px; }
+.ti-repair-failed-list { margin: 4px 0 0 18px; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.ti-table-wrap { overflow-x: auto; border: 1px solid var(--border-color, #ddd); border-radius: 10px; }
+.ti-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ti-table th, .ti-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color, #e5e5e5); vertical-align: top; }
+.ti-table th { font-size: 12px; opacity: 0.78; white-space: nowrap; }
+.ti-tool-name { font-weight: 600; font-family: var(--mono-font, monospace); }
+.ti-tool-title { font-size: 12px; opacity: 0.75; }
+.ti-mono { font-family: var(--mono-font, monospace); font-size: 12px; }
+.ti-path-cell { max-width: 240px; word-break: break-all; }
+.ti-status-badge { display: inline-flex; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+.ti-status-ok { background: rgba(34, 197, 94, 0.14); color: #15803d; }
+.ti-status-missing { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+html[data-theme="dark"] .ti-status-ok { color: #86efac; }
+html[data-theme="dark"] .ti-status-missing { color: #fcd34d; }
+.ti-cmd-wrap { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ti-cmd-code { font-family: var(--mono-font, monospace); font-size: 12px; padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.05); word-break: break-all; }
+html[data-theme="dark"] .ti-cmd-code { background: rgba(255, 255, 255, 0.08); }
+.ti-empty-cell { text-align: center; opacity: 0.65; padding: 20px 10px; }
