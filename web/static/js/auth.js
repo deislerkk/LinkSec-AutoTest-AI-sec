@@ -370,6 +370,7 @@ const PAGE_PERMISSION_MAP = {
     hitl: 'hitl:read',
     'token-usage': 'usage:read',
     'code-audit': 'codeaudit:read',
+    'tools-inspect': 'tools:read',
     'info-collect': 'fofa:execute',
     assets: 'asset:read',
     'asset-overview': 'asset:read',

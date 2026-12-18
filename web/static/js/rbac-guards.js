@@ -224,6 +224,9 @@
 
         // Token 计量（价格表写入仅管理员）
         tuSavePrices: 'usage:write',
+
+        // 工具巡检（修复指引生成）
+        tiRepairAll: 'tools:write',
     };
 
     const NAMESPACE_WRITE_HANDLER_PERMISSIONS = {

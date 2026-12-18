@@ -47495,3 +47495,46 @@ html[data-theme="dark"] .tu-badge-warn { color: #fcd34d; }
 .tu-prices-actions { display: flex; gap: 8px; }
 .tu-currency-input { width: 90px; }
 .tu-price-input { min-width: 110px; }
+
+/* ══════════ 工具巡检工作台（P3 转正） ══════════ */
+.ti-page { display: flex; flex-direction: column; gap: 14px; }
+.ti-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ti-loading-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(0, 102, 255, 0.1); border: 1px solid rgba(0, 102, 255, 0.3); color: #1d4ed8; }
+html[data-theme="dark"] .ti-loading-banner { color: #93c5fd; }
+.ti-error-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.35); color: #b91c1c; }
+.ti-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.ti-kpi-card { border: 1px solid var(--border-color, #ddd); border-radius: 10px; padding: 14px 16px; background: var(--card-bg, #fff); }
+.ti-kpi-label { font-size: 12px; opacity: 0.72; }
+.ti-kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.ti-kpi-ok .ti-kpi-value { color: #15803d; }
+.ti-kpi-missing .ti-kpi-value { color: #b45309; }
+html[data-theme="dark"] .ti-kpi-ok .ti-kpi-value { color: #86efac; }
+html[data-theme="dark"] .ti-kpi-missing .ti-kpi-value { color: #fcd34d; }
+.ti-missing-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #92400e; }
+html[data-theme="dark"] .ti-missing-banner { color: #fcd34d; }
+.ti-repair-panel { border: 1px solid var(--border-color, #ddd); border-radius: 10px; padding: 14px 16px; background: var(--card-bg, #fff); display: flex; flex-direction: column; gap: 8px; }
+.ti-repair-title { font-weight: 600; font-size: 14px; }
+.ti-repair-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.ti-repair-chip { font-size: 12px; padding: 2px 10px; border-radius: 10px; background: rgba(127, 127, 127, 0.12); }
+.ti-repair-chip-warn { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+html[data-theme="dark"] .ti-repair-chip-warn { color: #fcd34d; }
+.ti-repair-summary, .ti-repair-honest-note { margin: 0; font-size: 13px; }
+.ti-repair-honest-note { opacity: 0.78; font-size: 12px; }
+.ti-repair-failed-list { margin: 4px 0 0 18px; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.ti-table-wrap { overflow-x: auto; border: 1px solid var(--border-color, #ddd); border-radius: 10px; }
+.ti-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ti-table th, .ti-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color, #e5e5e5); vertical-align: top; }
+.ti-table th { font-size: 12px; opacity: 0.78; white-space: nowrap; }
+.ti-tool-name { font-weight: 600; font-family: var(--mono-font, monospace); }
+.ti-tool-title { font-size: 12px; opacity: 0.75; }
+.ti-mono { font-family: var(--mono-font, monospace); font-size: 12px; }
+.ti-path-cell { max-width: 240px; word-break: break-all; }
+.ti-status-badge { display: inline-flex; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+.ti-status-ok { background: rgba(34, 197, 94, 0.14); color: #15803d; }
+.ti-status-missing { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+html[data-theme="dark"] .ti-status-ok { color: #86efac; }
+html[data-theme="dark"] .ti-status-missing { color: #fcd34d; }
+.ti-cmd-wrap { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ti-cmd-code { font-family: var(--mono-font, monospace); font-size: 12px; padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.05); word-break: break-all; }
+html[data-theme="dark"] .ti-cmd-code { background: rgba(255, 255, 255, 0.08); }
+.ti-empty-cell { text-align: center; opacity: 0.65; padding: 20px 10px; }
