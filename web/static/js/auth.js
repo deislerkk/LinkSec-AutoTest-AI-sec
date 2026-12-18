@@ -368,6 +368,7 @@ const PAGE_PERMISSION_MAP = {
     dashboard: 'dashboard:read',
     chat: 'chat:read',
     hitl: 'hitl:read',
+    'token-usage': 'usage:read',
     'code-audit': 'codeaudit:read',
     'info-collect': 'fofa:execute',
     assets: 'asset:read',

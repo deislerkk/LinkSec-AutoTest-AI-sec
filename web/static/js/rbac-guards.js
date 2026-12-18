@@ -221,6 +221,9 @@
         // 终端（多会话）
         addTerminalTab: 'terminal:execute',
         removeTerminalTab: 'terminal:execute',
+
+        // Token 计量（价格表写入仅管理员）
+        tuSavePrices: 'usage:write',
     };
 
     const NAMESPACE_WRITE_HANDLER_PERMISSIONS = {
