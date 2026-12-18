@@ -44,7 +44,7 @@ var (
 	ErrNegativeUsage = errors.New("token 计数不能为负")
 )
 
-// Kind 是机器可读的用途枚举：对话分析 / 攻击链分析 / 编排。
+// Kind 是机器可读的用途枚举：对话分析 / 攻击链分析 / 编排 / 源码审计。
 type Kind string
 
 const (
@@ -54,12 +54,14 @@ const (
 	KindChainAnalysis Kind = "chain_analysis"
 	// KindOrchestration：AI 编排与智能体编排（deep/plan-execute/supervisor）。
 	KindOrchestration Kind = "orchestration"
+	// KindCodeAudit：源码审计（计划生成、内置审查及 OCREngine 回环网关转发调用）。
+	KindCodeAudit Kind = "code_audit"
 )
 
 // Valid 报告 k 是否在已知枚举之内。
 func (k Kind) Valid() bool {
 	switch k {
-	case KindAnalysis, KindChainAnalysis, KindOrchestration:
+	case KindAnalysis, KindChainAnalysis, KindOrchestration, KindCodeAudit:
 		return true
 	}
 	return false

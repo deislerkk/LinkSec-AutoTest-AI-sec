@@ -2931,15 +2931,70 @@
                         <h2 data-i18n="codeAudit.title">源码审计</h2>
                     </div>
                     <div class="page-content">
-                        <div class="reserved-feature-card">
-                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
-                            <p class="reserved-feature-desc" data-i18n="codeAudit.reservedDesc">自然语言需求驱动的源码审计：意图解析生成扫描计划，异步作业执行，可视化发现（严重度 / 类别 / 文件:行 / 修复建议）。本页预留端点：</p>
-                            <ul class="reserved-feature-endpoints">
-                                <li>POST /api/code-audit/plan</li>
-                                <li>POST /api/code-audit/jobs</li>
-                                <li>GET /api/code-audit/jobs</li>
-                                <li>GET /api/code-audit/jobs/:id</li>
-                            </ul>
+                        <div id="code-audit-degraded-banner" class="code-audit-degraded-banner" hidden></div>
+                        <div class="code-audit-toolbar">
+                            <div class="code-audit-field">
+                                <label for="code-audit-project-select" data-i18n="codeAudit.project">项目</label>
+                                <select id="code-audit-project-select"></select>
+                            </div>
+                            <div class="code-audit-field code-audit-field-wide">
+                                <label for="code-audit-requirement-input" data-i18n="codeAudit.requirement">审计需求</label>
+                                <textarea id="code-audit-requirement-input" rows="2" data-i18n-placeholder="codeAudit.requirementPlaceholder" placeholder="用自然语言描述要审计的目标与关注点（如：审计 SQL 注入与硬编码密钥）"></textarea>
+                            </div>
+                            <div class="code-audit-field">
+                                <label data-i18n="codeAudit.sourceMode">代码来源</label>
+                                <div class="code-audit-source-modes">
+                                    <label class="ca-mode-label"><input type="radio" name="code-audit-source-mode" value="upload" checked> <span data-i18n="codeAudit.sourceUpload">上传压缩包</span></label>
+                                    <label class="ca-mode-label"><input type="radio" name="code-audit-source-mode" value="server_path"> <span data-i18n="codeAudit.sourceServerPath">服务器本地路径</span></label>
+                                </div>
+                                <input type="file" id="code-audit-upload-input" accept=".zip,.tar.gz,.tgz,.tar">
+                                <input type="text" id="code-audit-server-path-input" placeholder="/opt/repos/demo" hidden>
+                                <button type="button" class="btn" onclick="codeAuditUploadFile()" data-require-permission="codeaudit:write" data-i18n="codeAudit.uploadButton">上传代码包</button>
+                            </div>
+                            <div class="code-audit-actions">
+                                <button type="button" class="btn" onclick="codeAuditPreviewPlan()" data-require-permission="codeaudit:write" data-i18n="codeAudit.planButton">预览扫描计划</button>
+                                <button type="button" class="btn btn-primary" onclick="codeAuditStartJob()" data-require-permission="codeaudit:write" data-i18n="codeAudit.startJobButton">启动审计作业</button>
+                                <button type="button" class="btn btn-danger" id="code-audit-cancel-btn" onclick="codeAuditCancelJob()" data-require-permission="codeaudit:write" data-i18n="codeAudit.jobCancel">取消</button>
+                                <label class="ca-floor-label"><span data-i18n="codeAudit.severityFloor">最低严重度</span>
+                                    <select id="code-audit-severity-floor">
+                                        <option value="info" data-i18n="codeAudit.severityInfo">提示</option>
+                                        <option value="low" data-i18n="codeAudit.severityLow">低危</option>
+                                        <option value="medium" data-i18n="codeAudit.severityMedium">中危</option>
+                                        <option value="high" data-i18n="codeAudit.severityHigh">高危</option>
+                                        <option value="critical" data-i18n="codeAudit.severityCritical">严重</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="code-audit-plan-preview" class="code-audit-plan-preview" hidden></div>
+                        <div class="code-audit-jobs-section">
+                            <h3 data-i18n="codeAudit.jobsTitle">审计作业</h3>
+                            <div id="code-audit-jobs-list" class="code-audit-jobs-list"></div>
+                        </div>
+                        <div id="code-audit-job-detail" class="code-audit-job-detail" hidden>
+                            <h3 data-i18n="codeAudit.jobDetail">作业详情</h3>
+                            <div id="code-audit-job-stats" class="code-audit-job-stats"></div>
+                            <h4 data-i18n="codeAudit.jobLogs">执行日志</h4>
+                            <div id="code-audit-job-logs" class="code-audit-job-logs"></div>
+                            <div class="code-audit-findings-header">
+                                <h4 data-i18n="codeAudit.findingsTitle">审计发现</h4>
+                                <select id="code-audit-findings-severity">
+                                    <option value="" data-i18n="codeAudit.filterAll">全部</option>
+                                    <option value="critical" data-i18n="codeAudit.severityCritical">严重</option>
+                                    <option value="high" data-i18n="codeAudit.severityHigh">高危</option>
+                                    <option value="medium" data-i18n="codeAudit.severityMedium">中危</option>
+                                    <option value="low" data-i18n="codeAudit.severityLow">低危</option>
+                                    <option value="info" data-i18n="codeAudit.severityInfo">提示</option>
+                                </select>
+                                <select id="code-audit-findings-status">
+                                    <option value="" data-i18n="codeAudit.filterAll">全部</option>
+                                    <option value="open">open</option>
+                                    <option value="confirmed">confirmed</option>
+                                    <option value="false_positive">false_positive</option>
+                                    <option value="fixed">fixed</option>
+                                </select>
+                            </div>
+                            <div id="code-audit-findings-list" class="code-audit-findings-list"></div>
                         </div>
                     </div>
                 </div>
@@ -7025,6 +7080,7 @@
     <script src="/static/js/roles.js"></script>
     <script src="/static/js/rbac.js"></script>
     <script src="/static/js/c2.js"></script>
+    <script src="/static/js/code-audit.js?v=20261217-1"></script>
     <script src="/static/js/rbac-guards.js?v=20260717-1"></script>
 </body>
 </html>

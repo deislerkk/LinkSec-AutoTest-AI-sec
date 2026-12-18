@@ -40,8 +40,8 @@ var (
 	ErrUnknownProject = errors.New("项目不存在")
 )
 
-// kindOrder 是用途列表的固定顺序（领域词「用途」，契约枚举恰好三项）。
-var kindOrder = []Kind{KindAnalysis, KindChainAnalysis, KindOrchestration}
+// kindOrder 是用途列表的固定顺序（领域词「用途」，契约 v1.1 枚举固定四项）。
+var kindOrder = []Kind{KindAnalysis, KindChainAnalysis, KindOrchestration, KindCodeAudit}
 
 // Query 是读模型的查询条件，零值可用：不限起点、到今天、按天分桶、全部项目。
 type Query struct {
@@ -90,8 +90,8 @@ type ModelUsage struct {
 	Estimated Aggregate `json:"estimated"`
 }
 
-// KindUsage 是用途维度的一行：固定三项，顺序 analysis / chain_analysis /
-// orchestration，无用量补零。
+// KindUsage 是用途维度的一行：固定四项，顺序 analysis / chain_analysis /
+// orchestration / code_audit，无用量补零。
 type KindUsage struct {
 	Kind      string    `json:"kind"`
 	Measured  Aggregate `json:"measured"`
@@ -384,7 +384,7 @@ func modelRows(aggs map[string]*Grouped) []ModelUsage {
 	return rows
 }
 
-// kindRows 组装用途列表：固定三项、固定顺序，无用量补零。
+// kindRows 组装用途列表：固定四项、固定顺序，无用量补零。
 func kindRows(aggs map[string]*Grouped) []KindUsage {
 	rows := make([]KindUsage, 0, len(kindOrder))
 	for _, k := range kindOrder {
