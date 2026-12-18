@@ -190,3 +190,21 @@ func TestBodyPreviewTruncated(t *testing.T) {
 		t.Fatalf("body_preview 应截断 200，len=%d", len(ticket.BodyPreview))
 	}
 }
+
+func TestMemStoreCreateTriggersAudit(t *testing.T) {
+	m := testStore()
+	var gotID, gotAction, gotRequester string
+	m.SetCreateAudit(func(id, actionType, requester string) {
+		gotID, gotAction, gotRequester = id, actionType, requester
+	})
+	ticket, err := m.CreateApprovalTicket(TicketRequest{
+		ActionType: ActionC2Command,
+		Requester:  "alice",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotID != ticket.ID || gotAction != ActionC2Command || gotRequester != "alice" {
+		t.Fatalf("approval_create 审计钩子未触发或参数错：id=%q action=%q requester=%q", gotID, gotAction, gotRequester)
+	}
+}

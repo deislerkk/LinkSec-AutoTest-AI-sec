@@ -189,15 +189,24 @@ func BuildTicket(req TicketRequest, id string, now time.Time) (ApprovalTicket, e
 	}, nil
 }
 
+// CreateAuditFunc 是 approval_create 审计钩子（回调注册）：接缝成功创建审批单后触发。
+// 装配层注入绑定 audit.RecordOK 的适配器（category="approvals"、action="approval_create"、
+// detail 含 id/action_type/requester），与既有审计范式一致。
+type CreateAuditFunc func(id, actionType, requester string)
+
 // MemStore 是 Store 的内存实现（单测替身 + handler 测试）。
 type MemStore struct {
-	mu      sync.Mutex
-	now     func() time.Time
-	tickets []ApprovalTicket
+	mu       sync.Mutex
+	now      func() time.Time
+	onCreate CreateAuditFunc
+	tickets  []ApprovalTicket
 }
 
 // NewMemStore 构造空内存审批台账。
 func NewMemStore() *MemStore { return &MemStore{now: time.Now} }
+
+// SetCreateAudit 装配 approval_create 审计钩子（nil 安全，未装配则不触发）。
+func (m *MemStore) SetCreateAudit(f CreateAuditFunc) { m.onCreate = f }
 
 // CreateApprovalTicket 实现 Store。
 func (m *MemStore) CreateApprovalTicket(req TicketRequest) (ApprovalTicket, error) {
@@ -209,6 +218,9 @@ func (m *MemStore) CreateApprovalTicket(req TicketRequest) (ApprovalTicket, erro
 		return ApprovalTicket{}, err
 	}
 	m.tickets = append(m.tickets, ticket)
+	if m.onCreate != nil {
+		m.onCreate(ticket.ID, ticket.ActionType, ticket.Requester)
+	}
 	return ticket, nil
 }
 
