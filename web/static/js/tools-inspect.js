@@ -32,8 +32,8 @@
     }
 
     function tiFetch(url, options) {
-        if (typeof window.authFetch === 'function') {
-            return window.authFetch(url, options);
+        if (typeof apiFetch === 'function') {
+            return apiFetch(url, options);
         }
         return fetch(url, options);
     }

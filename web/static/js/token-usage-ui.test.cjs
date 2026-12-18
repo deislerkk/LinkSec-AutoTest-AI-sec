@@ -63,6 +63,12 @@ test('token-usage.js wires all four /api/usage endpoints and contract fields', (
     assert.match(src, /tuSavePrices/, 'must expose tuSavePrices');
 });
 
+test('token-usage.js routes authenticated API calls through global apiFetch and never references authFetch', () => {
+    const src = fs.readFileSync(jsPath, 'utf8');
+    assert.match(src, /\bapiFetch\b/, 'token-usage.js must use global apiFetch from auth.js');
+    assert.doesNotMatch(src, /\bauthFetch\b/, 'token-usage.js must not reference non-existent authFetch');
+});
+
 test('router.js, auth.js, and rbac-guards.js wire token-usage page and usage permissions', () => {
     const router = fs.readFileSync(routerPath, 'utf8');
     assert.match(router, /case\s+'token-usage'/, 'router.js must handle token-usage page init');

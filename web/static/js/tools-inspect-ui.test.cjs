@@ -59,6 +59,12 @@ test('tools-inspect.js wires /api/tools/status and /api/tools/repair-all with ho
     assert.match(src, /tiRepairAll/, 'must expose tiRepairAll');
 });
 
+test('tools-inspect.js routes authenticated API calls through global apiFetch and never references authFetch', () => {
+    const src = fs.readFileSync(jsPath, 'utf8');
+    assert.match(src, /\bapiFetch\b/, 'tools-inspect.js must use global apiFetch from auth.js');
+    assert.doesNotMatch(src, /\bauthFetch\b/, 'tools-inspect.js must not reference non-existent authFetch');
+});
+
 test('router.js, auth.js, and rbac-guards.js wire tools-inspect page and tools permissions', () => {
     const router = fs.readFileSync(routerPath, 'utf8');
     assert.match(router, /case\s+'tools-inspect'/, 'router.js must handle tools-inspect page init');
