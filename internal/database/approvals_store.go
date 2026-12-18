@@ -1,0 +1,125 @@
+package database
+
+import (
+	"fmt"
+	"time"
+
+	"linksec-ai/internal/approvals"
+)
+
+// ApprovalsStore 是 approvals.Store 的 SQLite 生产适配器。
+type ApprovalsStore struct {
+	db *DB
+}
+
+// NewApprovalsStore 构造审批中心 SQLite 存储。
+func NewApprovalsStore(db *DB) *ApprovalsStore {
+	return &ApprovalsStore{db: db}
+}
+
+const approvalColumns = "id, action_type, display, note, method, path, query, body_retained, project_id, requester, status, decided_by, decided_at, decision_note, result, http_status, created_at"
+
+// CreateApprovalTicket 实现 approvals.Store（body_retained 落 BLOB，body_preview 读取时回显）。
+func (s *ApprovalsStore) CreateApprovalTicket(req approvals.TicketRequest) (approvals.ApprovalTicket, error) {
+	if s.db == nil {
+		return approvals.ApprovalTicket{}, fmt.Errorf("database is nil")
+	}
+	now := time.Now()
+	ticket, err := approvals.BuildTicket(req, approvals.NewID("apr", now), now)
+	if err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	_, err = s.db.Exec(`
+		INSERT INTO approvals (id, action_type, display, note, method, path, query, body_retained, project_id, requester, status, decided_by, decided_at, decision_note, result, http_status, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', 0, ?)`,
+		ticket.ID, ticket.ActionType, ticket.Display, ticket.Note, ticket.Method, ticket.Path, ticket.Query,
+		ticket.BodyRetained, ticket.ProjectID, ticket.Requester, ticket.Status, ticket.CreatedAt)
+	if err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	return ticket, nil
+}
+
+// ListApprovals 实现 approvals.Store：status 过滤 + created_at 降序分页。
+func (s *ApprovalsStore) ListApprovals(status string, limit, offset int) ([]approvals.ApprovalTicket, int, error) {
+	if s.db == nil {
+		return nil, 0, fmt.Errorf("database is nil")
+	}
+	where := ""
+	args := []interface{}{}
+	if status != "" {
+		where = " WHERE status = ?"
+		args = append(args, status)
+	}
+	var total int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM approvals"+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	queryArgs := append(append([]interface{}(nil), args...), limit, offset)
+	rows, err := s.db.Query(`
+		SELECT `+approvalColumns+`
+		FROM approvals`+where+` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, queryArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []approvals.ApprovalTicket{}
+	for rows.Next() {
+		t, err := scanApproval(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, t)
+	}
+	return out, total, rows.Err()
+}
+
+// GetApproval 实现 approvals.Store。
+func (s *ApprovalsStore) GetApproval(id string) (approvals.ApprovalTicket, bool) {
+	if s.db == nil {
+		return approvals.ApprovalTicket{}, false
+	}
+	row := s.db.QueryRow(`SELECT `+approvalColumns+` FROM approvals WHERE id = ?`, id)
+	t, err := scanApproval(row)
+	if err != nil {
+		return approvals.ApprovalTicket{}, false
+	}
+	return t, true
+}
+
+// Decide 实现 approvals.Store：pending → approved|denied；已决策返回 AlreadyDecidedError。
+func (s *ApprovalsStore) Decide(id, decision, decider, note string) (approvals.ApprovalTicket, error) {
+	if decision != approvals.StatusApproved && decision != approvals.StatusDenied {
+		return approvals.ApprovalTicket{}, approvals.ErrInvalidDecision
+	}
+	if s.db == nil {
+		return approvals.ApprovalTicket{}, fmt.Errorf("database is nil")
+	}
+	t, ok := s.GetApproval(id)
+	if !ok {
+		return approvals.ApprovalTicket{}, approvals.ErrNotFound
+	}
+	if t.Status != approvals.StatusPending {
+		return t, approvals.AlreadyDecidedError{Status: t.Status}
+	}
+	now := time.Now().Format(approvals.TimeLayout)
+	if _, err := s.db.Exec(`
+		UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ?`,
+		decision, decider, now, approvals.ClampText(note, approvals.MaxDecisionNoteLen), id); err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	updated, _ := s.GetApproval(id)
+	return updated, nil
+}
+
+func scanApproval(sc rowScanner) (approvals.ApprovalTicket, error) {
+	var t approvals.ApprovalTicket
+	var bodyRetained []byte
+	if err := sc.Scan(&t.ID, &t.ActionType, &t.Display, &t.Note, &t.Method, &t.Path, &t.Query, &bodyRetained,
+		&t.ProjectID, &t.Requester, &t.Status, &t.DecidedBy, &t.DecidedAt, &t.DecisionNote, &t.Result, &t.HTTPStatus, &t.CreatedAt); err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	t.BodyRetained = bodyRetained
+	t.BodyPreview = approvals.BodyPreview(bodyRetained)
+	return t, nil
+}

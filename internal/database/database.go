@@ -378,6 +378,28 @@ func (db *DB) initTables() error {
 		updated_at TEXT NOT NULL
 	);`
 
+	// 审批中心（v1.0，契约 approvals/api.md）：无阻塞外键表
+	createApprovalsTable := `
+	CREATE TABLE IF NOT EXISTS approvals (
+		id TEXT PRIMARY KEY,
+		action_type TEXT NOT NULL,
+		display TEXT NOT NULL DEFAULT '',
+		note TEXT NOT NULL DEFAULT '',
+		method TEXT NOT NULL DEFAULT '',
+		path TEXT NOT NULL DEFAULT '',
+		query TEXT NOT NULL DEFAULT '',
+		body_retained BLOB,
+		project_id TEXT NOT NULL DEFAULT '',
+		requester TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'pending',
+		decided_by TEXT NOT NULL DEFAULT '',
+		decided_at TEXT NOT NULL DEFAULT '',
+		decision_note TEXT NOT NULL DEFAULT '',
+		result TEXT NOT NULL DEFAULT '',
+		http_status INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL
+	);`
+
 	// 创建工具执行记录表
 	createToolExecutionsTable := `
 	CREATE TABLE IF NOT EXISTS tool_executions (
@@ -968,6 +990,7 @@ func (db *DB) initTables() error {
 	CREATE INDEX IF NOT EXISTS idx_code_audit_uploads_project_exp ON code_audit_uploads(project_id, expires_at);
 	CREATE INDEX IF NOT EXISTS idx_components_project_host ON components(project_id, host);
 	CREATE UNIQUE INDEX IF NOT EXISTS uq_components_dedup ON components(project_id, host, port, name);
+	CREATE INDEX IF NOT EXISTS idx_approvals_status_created ON approvals(status, created_at);
 	`
 
 	if _, err := db.Exec(createConversationsTable); err != nil {
@@ -1011,6 +1034,10 @@ func (db *DB) initTables() error {
 
 	if _, err := db.Exec(createComponentsTable); err != nil {
 		return fmt.Errorf("创建components表失败: %w", err)
+	}
+
+	if _, err := db.Exec(createApprovalsTable); err != nil {
+		return fmt.Errorf("创建approvals表失败: %w", err)
 	}
 
 	if _, err := db.Exec(createToolExecutionsTable); err != nil {
