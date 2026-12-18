@@ -490,6 +490,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	toolsInspectHandler := handler.NewToolsInspectHandler(toolsinspect.NewService(toolsinspect.Default(), toolsinspect.ExecProber{}), log.Logger)
 	toolsInspectHandler.SetAudit(auditSvc)
 	componentsHandler := handler.NewComponentsHandler(database.NewComponentsStore(db), cfg, handler.NewDBComponentsProjectAccess(db))
+	approvalsHandler := handler.NewApprovalsHandler(database.NewApprovalsStore(db), cfg, log.Logger)
 	vulnerabilityHandler := handler.NewVulnerabilityHandler(db, log.Logger)
 	assetHandler := handler.NewAssetHandler(db, log.Logger)
 	projectHandler := handler.NewProjectHandler(db, log.Logger)
@@ -672,6 +673,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		codeAuditHandler,
 		toolsInspectHandler,
 		componentsHandler,
+		approvalsHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
 		assetHandler,
@@ -991,6 +993,7 @@ func setupRoutes(
 	codeAuditHandler *handler.CodeAuditHandler,
 	toolsInspectHandler *handler.ToolsInspectHandler,
 	componentsHandler *handler.ComponentsHandler,
+	approvalsHandler *handler.ApprovalsHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
 	assetHandler *handler.AssetHandler,
@@ -1163,9 +1166,9 @@ func setupRoutes(
 		protected.POST("/tools/repair-all", toolsInspectHandler.RepairAll)
 		protected.GET("/components", componentsHandler.List)
 		protected.GET("/components/stats", componentsHandler.Stats)
-		protected.GET("/approvals", reserved.Stub("approvals", "审批单列表"))
-		protected.POST("/approvals/:id/approve", reserved.Stub("approvals", "审批通过（职责分离）"))
-		protected.POST("/approvals/:id/deny", reserved.Stub("approvals", "审批驳回"))
+		protected.GET("/approvals", approvalsHandler.List)
+		protected.POST("/approvals/:id/approve", approvalsHandler.Approve)
+		protected.POST("/approvals/:id/deny", approvalsHandler.Deny)
 		protected.GET("/bots/types", reserved.Stub("bots", "机器人支持类型"))
 		protected.GET("/bots/channels", reserved.Stub("bots", "机器人通道列表"))
 		protected.POST("/bots/channels", reserved.Stub("bots", "新增机器人通道"))
