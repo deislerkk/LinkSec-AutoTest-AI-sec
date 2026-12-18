@@ -35,6 +35,7 @@ import (
 	"linksec-ai/internal/security"
 	"linksec-ai/internal/skillpackage"
 	"linksec-ai/internal/tokenmeter"
+	"linksec-ai/internal/toolsinspect"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -486,6 +487,8 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	}()
 	codeAuditHandler = handler.NewCodeAuditHandler(codeAuditSvc, cfg, handler.NewDBCodeAuditProjectAccess(db), log.Logger)
 	codeAuditHandler.SetAudit(auditSvc)
+	toolsInspectHandler := handler.NewToolsInspectHandler(toolsinspect.NewService(toolsinspect.Default(), toolsinspect.ExecProber{}), log.Logger)
+	toolsInspectHandler.SetAudit(auditSvc)
 	vulnerabilityHandler := handler.NewVulnerabilityHandler(db, log.Logger)
 	assetHandler := handler.NewAssetHandler(db, log.Logger)
 	projectHandler := handler.NewProjectHandler(db, log.Logger)
@@ -666,6 +669,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		attackChainHandler,
 		usageHandler,
 		codeAuditHandler,
+		toolsInspectHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
 		assetHandler,
@@ -983,6 +987,7 @@ func setupRoutes(
 	attackChainHandler *handler.AttackChainHandler,
 	usageHandler *handler.UsageHandler,
 	codeAuditHandler *handler.CodeAuditHandler,
+	toolsInspectHandler *handler.ToolsInspectHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
 	assetHandler *handler.AssetHandler,
@@ -1151,8 +1156,8 @@ func setupRoutes(
 		protected.POST("/code-audit/jobs/:id/cancel", codeAuditHandler.CancelJob)
 		protected.POST("/code-audit/findings/:id/status", codeAuditHandler.UpdateFindingStatus)
 		protected.POST("/code-audit/uploads", codeAuditHandler.Upload)
-		protected.GET("/tools/status", reserved.Stub("tools-inspection", "工具链健康度巡检（遍历工具配方）"))
-		protected.POST("/tools/repair-all", reserved.Stub("tools-inspection", "批量修复缺失工具"))
+		protected.GET("/tools/status", toolsInspectHandler.Status)
+		protected.POST("/tools/repair-all", toolsInspectHandler.RepairAll)
 		protected.GET("/components", reserved.Stub("components", "组件台账列表"))
 		protected.GET("/components/stats", reserved.Stub("components", "组件统计"))
 		protected.GET("/approvals", reserved.Stub("approvals", "审批单列表"))
