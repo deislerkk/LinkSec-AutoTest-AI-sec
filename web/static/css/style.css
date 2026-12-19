@@ -47538,3 +47538,14 @@ html[data-theme="dark"] .ti-status-missing { color: #fcd34d; }
 .ti-cmd-code { font-family: var(--mono-font, monospace); font-size: 12px; padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.05); word-break: break-all; }
 html[data-theme="dark"] .ti-cmd-code { background: rgba(255, 255, 255, 0.08); }
 .ti-empty-cell { text-align: center; opacity: 0.65; padding: 20px 10px; }
+
+/* ══════════ 线 6 增强：源码审计用量摘要与告警 ══════════ */
+.code-audit-job-usage { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--border-color, #ddd); border-radius: 8px; background: var(--card-bg, rgba(0, 0, 0, 0.02)); display: flex; flex-direction: column; gap: 6px; }
+.code-audit-job-usage[hidden] { display: none; }
+.ca-usage-title { font-size: 12px; font-weight: 600; opacity: 0.8; }
+.ca-usage-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.ca-usage-chip { padding: 2px 8px; border-radius: 6px; background: rgba(64, 132, 244, 0.1); font-variant-numeric: tabular-nums; }
+.ca-usage-muted { opacity: 0.72; }
+.ca-plan-warnings-title { font-size: 12px; font-weight: 600; color: #b45309; margin-top: 6px; }
+.ca-banner-body { display: flex; flex-direction: column; gap: 3px; }
+.ca-banner-warning-item { font-size: 12px; opacity: 0.92; }

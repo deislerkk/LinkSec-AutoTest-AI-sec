@@ -263,7 +263,12 @@
     "severityHigh": "高危",
     "severityMedium": "中危",
     "severityLow": "低危",
-    "severityInfo": "提示"
+    "severityInfo": "提示",
+    "usageSummaryTitle": "Token 计量摘要",
+    "usageCalls": "计量调用",
+    "usageCost": "派生金额",
+    "usageNoEntries": "暂无细粒度计量条目（以作业 tokens_used 为准）",
+    "planWarningsTitle": "降级 / 环境告警"
   },
   "toolsInspect": {
     "title": "工具巡检",

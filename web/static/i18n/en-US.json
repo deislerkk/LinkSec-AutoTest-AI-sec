@@ -263,7 +263,12 @@
     "severityHigh": "High",
     "severityMedium": "Medium",
     "severityLow": "Low",
-    "severityInfo": "Info"
+    "severityInfo": "Info",
+    "usageSummaryTitle": "Token Usage Summary",
+    "usageCalls": "Metered Calls",
+    "usageCost": "Derived Cost",
+    "usageNoEntries": "No fine-grained metering entries yet (showing job tokens_used)",
+    "planWarningsTitle": "Degraded / Environment Warnings"
   },
   "toolsInspect": {
     "title": "Tool Inspection",

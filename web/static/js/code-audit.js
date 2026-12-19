@@ -141,28 +141,39 @@
         return caEl('span', 'ca-severity-badge ca-severity-' + sev, codeAuditSeverityBadgeText(sev));
     }
 
-    function showDegradedBanner(jobOrHint) {
+    function showDegradedBanner(jobOrHint, warnings) {
         const banner = caById('code-audit-degraded-banner');
         if (!banner) {
             return;
         }
         let degraded = false;
         let engine = '';
+        let warnList = Array.isArray(warnings) ? warnings : [];
         if (jobOrHint && typeof jobOrHint === 'object') {
-            engine = String(jobOrHint.engine || '').toLowerCase();
+            engine = String(jobOrHint.engine || jobOrHint.engine_hint || '').toLowerCase();
             degraded = Boolean(jobOrHint.degraded) || engine === 'llm' || engine === 'demo';
+            if (warnList.length === 0 && Array.isArray(jobOrHint.warnings)) {
+                warnList = jobOrHint.warnings;
+            }
         } else if (typeof jobOrHint === 'string') {
             engine = jobOrHint.toLowerCase();
             degraded = engine === 'llm' || engine === 'demo';
         }
         banner.textContent = '';
-        if (!degraded) {
+        if (!degraded && warnList.length === 0) {
             banner.hidden = true;
             return;
         }
         banner.appendChild(caEl('span', 'ca-banner-icon', '⚠'));
-        banner.appendChild(caEl('span', '', caT('codeAudit.degradedBanner',
-            '当前审计引擎运行在降级模式，结果可能不完整，建议安装 ocr 后重试')));
+        const body = caEl('div', 'ca-banner-body');
+        if (degraded) {
+            body.appendChild(caEl('div', '', caT('codeAudit.degradedBanner',
+                '当前审计引擎运行在降级模式，结果可能不完整，建议安装 ocr 后重试')));
+        }
+        warnList.forEach(function (w) {
+            body.appendChild(caEl('div', 'ca-banner-warning-item', String(w)));
+        });
+        banner.appendChild(body);
         banner.hidden = false;
     }
 
@@ -304,6 +315,8 @@
         container.appendChild(header);
 
         if (resp.warnings && resp.warnings.length > 0) {
+            container.appendChild(caEl('div', 'ca-plan-warnings-title',
+                caT('codeAudit.planWarningsTitle', '降级 / 环境告警')));
             const warnBox = caEl('ul', 'ca-plan-warnings');
             resp.warnings.forEach(function (w) {
                 warnBox.appendChild(caEl('li', '', String(w)));
@@ -335,7 +348,7 @@
         });
         container.appendChild(list);
         container.hidden = false;
-        showDegradedBanner(resp.engine_hint);
+        showDegradedBanner(resp.engine_hint, resp.warnings);
     }
 
     async function codeAuditStartJob() {
@@ -541,6 +554,72 @@
         }
         renderCodeAuditFindings();
         box.hidden = false;
+        loadCodeAuditJobUsage(detail);
+    }
+
+    async function loadCodeAuditJobUsage(detail) {
+        const usageBox = caById('code-audit-job-usage');
+        if (!usageBox || !detail || !detail.id) {
+            return;
+        }
+        const jobId = String(detail.id);
+        const projectId = String(detail.project_id || state.projectId || caCurrentProjectId() || '');
+        const statsTokens = Number((detail.stats && detail.stats.tokens_used) || 0);
+        const runKey = 'codeaudit:' + jobId;
+
+        usageBox.textContent = '';
+        usageBox.hidden = false;
+        usageBox.appendChild(caEl('div', 'ca-usage-title',
+            caT('codeAudit.usageSummaryTitle', 'Token 计量摘要')));
+
+        const summaryRow = caEl('div', 'ca-usage-row');
+        summaryRow.appendChild(caEl('span', 'ca-usage-chip',
+            caT('codeAudit.statTokens', '消耗 Token') + ': ' + statsTokens.toLocaleString('en-US')));
+
+        try {
+            const qs = '/api/usage/entries?kind=code_audit&limit=50'
+                + (projectId ? '&project_id=' + encodeURIComponent(projectId) : '');
+            const page = await caFetchJSON(qs);
+            if (state.activeJobId !== jobId) {
+                return;
+            }
+            const entries = Array.isArray(page && page.entries) ? page.entries : [];
+            const matched = entries.filter(function (e) {
+                return String(e && e.run_id || '') === runKey;
+            });
+            if (matched.length > 0) {
+                let totalTok = 0;
+                let promptTok = 0;
+                let completionTok = 0;
+                let totalCost = 0;
+                let hasCost = false;
+                matched.forEach(function (e) {
+                    totalTok += Number(e.total_tokens || 0);
+                    promptTok += Number(e.prompt_tokens || 0);
+                    completionTok += Number(e.completion_tokens || 0);
+                    if (e.cost !== null && e.cost !== undefined && !Number.isNaN(Number(e.cost))) {
+                        totalCost += Number(e.cost);
+                        hasCost = true;
+                    }
+                });
+                summaryRow.appendChild(caEl('span', 'ca-usage-chip',
+                    caT('codeAudit.usageCalls', '计量调用') + ': ' + String(matched.length)));
+                summaryRow.appendChild(caEl('span', 'ca-usage-chip',
+                    'In/Out/Total: ' + promptTok.toLocaleString('en-US')
+                    + ' / ' + completionTok.toLocaleString('en-US')
+                    + ' / ' + totalTok.toLocaleString('en-US')));
+                summaryRow.appendChild(caEl('span', 'ca-usage-chip',
+                    caT('codeAudit.usageCost', '派生金额') + ': '
+                    + (hasCost ? totalCost.toFixed(6) : '—')));
+            } else {
+                summaryRow.appendChild(caEl('span', 'ca-usage-muted',
+                    caT('codeAudit.usageNoEntries', '暂无细粒度计量条目（以作业 tokens_used 为准）')));
+            }
+        } catch (_err) {
+            summaryRow.appendChild(caEl('span', 'ca-usage-muted',
+                caT('codeAudit.usageNoEntries', '暂无细粒度计量条目（以作业 tokens_used 为准）')));
+        }
+        usageBox.appendChild(summaryRow);
     }
 
     function appendCodeAuditJobLog(container, line) {
