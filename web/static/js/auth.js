@@ -371,6 +371,7 @@ const PAGE_PERMISSION_MAP = {
     'token-usage': 'usage:read',
     'code-audit': 'codeaudit:read',
     'tools-inspect': 'tools:read',
+    components: 'component:read',
     approvals: 'approval:read',
     'info-collect': 'fofa:execute',
     assets: 'asset:read',

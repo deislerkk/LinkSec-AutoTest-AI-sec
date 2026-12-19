@@ -3136,14 +3136,63 @@
                     <div class="page-header">
                         <h2 data-i18n="componentsPage.title">组件管理</h2>
                     </div>
-                    <div class="page-content">
-                        <div class="reserved-feature-card">
-                            <div class="reserved-feature-badge" data-i18n="common.reserved">端点已预留 · 功能建设中</div>
-                            <p class="reserved-feature-desc" data-i18n="componentsPage.reservedDesc">目标主机软件组件台账（Web 服务器 / 中间件 / 框架 / 数据库 / 库 / 操作系统），扫描指纹自动提取，与漏洞关联。本页预留端点：</p>
-                            <ul class="reserved-feature-endpoints">
-                                <li>GET /api/components</li>
-                                <li>GET /api/components/stats</li>
-                            </ul>
+                    <div class="page-content cmp-page">
+                        <div class="cmp-toolbar">
+                            <label class="cmp-filter-item">
+                                <span data-i18n="componentsPage.projectLabel">项目</span>
+                                <select id="cmp-project-select" class="form-control"></select>
+                            </label>
+                            <label class="cmp-filter-item">
+                                <span data-i18n="componentsPage.hostFilterLabel">主机筛选</span>
+                                <input id="cmp-host-filter" type="text" class="form-control" placeholder="IP / Hostname" data-i18n="componentsPage.hostFilterPlaceholder" data-i18n-attr="placeholder" maxlength="200" />
+                            </label>
+                            <button id="cmp-refresh-btn" type="button" class="btn-primary" data-i18n="componentsPage.refresh">刷新</button>
+                            <span id="cmp-loading-indicator" class="cmp-loading-indicator" hidden role="status" aria-live="polite"></span>
+                        </div>
+
+                        <div id="cmp-error-banner" class="cmp-error-banner" hidden role="alert"></div>
+
+                        <div class="cmp-kpi-grid">
+                            <div class="cmp-kpi-card">
+                                <div class="cmp-kpi-label" data-i18n="componentsPage.totalComponents">组件总数</div>
+                                <div id="cmp-kpi-total" class="cmp-kpi-value">—</div>
+                            </div>
+                            <div class="cmp-kpi-card cmp-kpi-warn">
+                                <div class="cmp-kpi-label" data-i18n="componentsPage.withVulns">含关联漏洞</div>
+                                <div id="cmp-kpi-vulns" class="cmp-kpi-value">—</div>
+                            </div>
+                            <div class="cmp-kpi-card">
+                                <div class="cmp-kpi-label" data-i18n="componentsPage.hostCount">覆盖主机数</div>
+                                <div id="cmp-kpi-hosts" class="cmp-kpi-value">—</div>
+                            </div>
+                        </div>
+
+                        <div class="cmp-by-host-card">
+                            <div class="cmp-by-host-title" data-i18n="componentsPage.byHostTitle">按主机分布（点击筛选）</div>
+                            <div id="cmp-by-host-list" class="cmp-by-host-list"></div>
+                        </div>
+
+                        <div class="cmp-table-wrap">
+                            <table class="cmp-table">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="componentsPage.colHostPort">主机:端口</th>
+                                        <th data-i18n="componentsPage.colProto">协议</th>
+                                        <th data-i18n="componentsPage.colName">组件 / 服务</th>
+                                        <th data-i18n="componentsPage.colVersion">版本</th>
+                                        <th data-i18n="componentsPage.colVulns">关联漏洞</th>
+                                        <th data-i18n="componentsPage.colSource">来源</th>
+                                        <th data-i18n="componentsPage.colUpdatedAt">更新时间</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cmp-table-tbody"></tbody>
+                            </table>
+                        </div>
+
+                        <div class="cmp-pagination">
+                            <button id="cmp-prev-btn" type="button" class="btn-secondary btn-sm" data-i18n="componentsPage.prevPage">上一页</button>
+                            <span id="cmp-page-meta" class="cmp-page-meta"></span>
+                            <button id="cmp-next-btn" type="button" class="btn-secondary btn-sm" data-i18n="componentsPage.nextPage">下一页</button>
                         </div>
                     </div>
                 </div>
@@ -7215,6 +7264,7 @@
     <script src="/static/js/token-usage.js?v=20261218-1"></script>
     <script src="/static/js/tools-inspect.js?v=20261218-1"></script>
     <script src="/static/js/approvals.js?v=20261219-1"></script>
+    <script src="/static/js/components.js?v=20261219-1"></script>
     <script src="/static/js/rbac-guards.js?v=20260717-1"></script>
 </body>
 </html>
