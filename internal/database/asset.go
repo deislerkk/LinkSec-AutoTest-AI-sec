@@ -15,6 +15,8 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 	"golang.org/x/net/idna"
+
+	"linksec-ai/internal/componentsinv"
 )
 
 // Asset is a persistent, deduplicated target discovered manually or by recon providers.
@@ -303,6 +305,11 @@ func appendAssetAccess(query string, args []interface{}, access RBACListAccess, 
 
 func (db *DB) UpsertAssets(assets []*Asset, ownerUserID string, allowGlobal ...bool) (AssetImportResult, error) {
 	result := AssetImportResult{}
+	type compTarget struct {
+		projectID string
+		fp        componentsinv.Fingerprint
+	}
+	var comps []compTarget
 	tx, err := db.Begin()
 	if err != nil {
 		return result, err
@@ -348,6 +355,9 @@ func (db *DB) UpsertAssets(assets []*Asset, ownerUserID string, allowGlobal ...b
 				}
 			}
 			result.Created++
+			if fp, ok := componentFingerprint(asset); ok && asset.ProjectID != "" {
+				comps = append(comps, compTarget{asset.ProjectID, fp})
+			}
 			continue
 		}
 		if err != nil {
@@ -388,11 +398,41 @@ func (db *DB) UpsertAssets(assets []*Asset, ownerUserID string, allowGlobal ...b
 			}
 		}
 		result.Updated++
+		if fp, ok := componentFingerprint(asset); ok && asset.ProjectID != "" {
+			comps = append(comps, compTarget{asset.ProjectID, fp})
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return result, err
 	}
+	// 进程内写组件台账（best-effort，不影响资产 upsert 结果；契约 components/api.md v1.0 §5）
+	if len(comps) > 0 {
+		store := NewComponentsStore(db)
+		for _, ct := range comps {
+			if _, err := store.UpsertComponent(ct.projectID, ct.fp); err != nil {
+				db.logger.Warn("组件台账 upsert 失败", zap.String("project_id", ct.projectID), zap.Error(err))
+			}
+		}
+	}
 	return result, nil
+}
+
+// componentFingerprint 从资产提取组件指纹（host:port:name dedup）。
+// host 取 IP（缺省回退 Host）；无 host 视为无指纹（返回 ok=false，如实不入台账）。
+func componentFingerprint(a *Asset) (componentsinv.Fingerprint, bool) {
+	host := a.IP
+	if host == "" {
+		host = a.Host
+	}
+	if host == "" {
+		return componentsinv.Fingerprint{}, false
+	}
+	return componentsinv.Fingerprint{
+		Host:    host,
+		Port:    a.Port,
+		Proto:   a.Protocol,
+		Name:    a.Server,
+	}, true
 }
 
 func assetWhere(filter AssetListFilter, access RBACListAccess) (string, []interface{}) {
