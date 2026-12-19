@@ -151,3 +151,22 @@ test('工作台中英 i18n 词条齐全', () => {
         assert.ok(en.codeAudit[key].length > 0, `en codeAudit.${key} empty`);
     });
 });
+
+test('线 6 增强：统一走 apiFetch（零 authFetch）、作业用量摘要与 plan warnings 呈现', () => {
+    const js = fs.readFileSync('web/static/js/code-audit.js', 'utf8');
+    // 认证通道防回归
+    assert.match(js, /\bapiFetch\b/, 'code-audit.js must use global apiFetch');
+    assert.doesNotMatch(js, /\bauthFetch\b/, 'code-audit.js must not reference non-existent authFetch');
+    // 增量 A：读取既有 /api/usage/entries 展示本次作业用量摘要
+    assert.match(js, /\/api\/usage\/entries/, 'code-audit.js must fetch /api/usage/entries for job usage summary');
+    assert.ok(js.includes('kind=code_audit'), 'usage entries query must filter kind=code_audit');
+    assert.ok(js.includes('codeaudit:'), 'usage entries match must correlate run_id codeaudit:<job_id>');
+    assert.ok(html.includes('id="code-audit-job-usage"'), 'index.html must include #code-audit-job-usage container');
+    // 增量 B：engine_hint 三值徽标 + 降级 warnings[] 在横幅与预览中呈现
+    assert.ok(js.includes('engine_hint'), 'code-audit.js must render engine_hint badge');
+    assert.ok(js.includes('warnings'), 'code-audit.js must render plan/degraded warnings');
+    ['usageSummaryTitle', 'usageCalls', 'usageCost', 'usageNoEntries', 'planWarningsTitle'].forEach((key) => {
+        assert.equal(typeof zh.codeAudit[key], 'string', `zh codeAudit.${key}`);
+        assert.equal(typeof en.codeAudit[key], 'string', `en codeAudit.${key}`);
+    });
+});
