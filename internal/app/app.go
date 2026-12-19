@@ -1106,7 +1106,8 @@ func setupRoutes(
 			})
 		}
 	}))
-	// 治理 Gate：鉴权 + RBAC 之后、域 handler 之前装配（契约 approvals/api.md v1.1 §1.2）
+	// 治理 Gate：鉴权 + RBAC 之后、域 handler 之前装配（契约 approvals/api.md v1.1 §1.2）。
+	// 注：Gate 中间件 panic 兜底依赖 gin.Default 自带 Recovery；若改用 gin.New() 裸引擎须自行装配 Recovery。
 	approvalsGateRouter := approvals.NewGateRouter()
 	if err := approvalsGateRouter.Register(approvals.GateRoute{Method: "POST", PathPrefix: "/api/gate-test/demo", Domain: "test", ActionType: approvals.ActionTerminalCommand, RiskLevel: approvals.RiskHigh, Display: "测试治理操作"}); err != nil {
 		app.logger.Warn("治理路由注册失败: " + err.Error())
