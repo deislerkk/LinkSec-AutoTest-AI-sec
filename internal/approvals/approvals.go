@@ -208,6 +208,14 @@ func NewMemStore() *MemStore { return &MemStore{now: time.Now} }
 // SetCreateAudit 装配 approval_create 审计钩子（nil 安全，未装配则不触发）。
 func (m *MemStore) SetCreateAudit(f CreateAuditFunc) { m.onCreate = f }
 
+// FireCreateAudit 触发 approval_create 审计钩子（nil 安全）。
+// MemStore 与 SQLite store 共用，防双实现漂移。
+func FireCreateAudit(onCreate CreateAuditFunc, t ApprovalTicket) {
+	if onCreate != nil {
+		onCreate(t.ID, t.ActionType, t.Requester)
+	}
+}
+
 // CreateApprovalTicket 实现 Store。
 func (m *MemStore) CreateApprovalTicket(req TicketRequest) (ApprovalTicket, error) {
 	m.mu.Lock()
@@ -218,9 +226,7 @@ func (m *MemStore) CreateApprovalTicket(req TicketRequest) (ApprovalTicket, erro
 		return ApprovalTicket{}, err
 	}
 	m.tickets = append(m.tickets, ticket)
-	if m.onCreate != nil {
-		m.onCreate(ticket.ID, ticket.ActionType, ticket.Requester)
-	}
+	FireCreateAudit(m.onCreate, ticket)
 	return ticket, nil
 }
 

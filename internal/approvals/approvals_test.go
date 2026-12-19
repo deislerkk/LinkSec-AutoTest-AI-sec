@@ -208,3 +208,14 @@ func TestMemStoreCreateTriggersAudit(t *testing.T) {
 		t.Fatalf("approval_create 审计钩子未触发或参数错：id=%q action=%q requester=%q", gotID, gotAction, gotRequester)
 	}
 }
+
+func TestFireCreateAudit(t *testing.T) {
+	var gotID, gotAction, gotRequester string
+	FireCreateAudit(func(id, actionType, requester string) {
+		gotID, gotAction, gotRequester = id, actionType, requester
+	}, ApprovalTicket{ID: "apr-1", ActionType: ActionC2Command, Requester: "alice"})
+	if gotID != "apr-1" || gotAction != ActionC2Command || gotRequester != "alice" {
+		t.Fatalf("FireCreateAudit 参数错：id=%q action=%q requester=%q", gotID, gotAction, gotRequester)
+	}
+	FireCreateAudit(nil, ApprovalTicket{ID: "apr-2"}) // nil 安全，不 panic
+}

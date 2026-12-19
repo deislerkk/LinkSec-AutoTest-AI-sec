@@ -9,13 +9,17 @@ import (
 
 // ApprovalsStore 是 approvals.Store 的 SQLite 生产适配器。
 type ApprovalsStore struct {
-	db *DB
+	db       *DB
+	onCreate approvals.CreateAuditFunc
 }
 
 // NewApprovalsStore 构造审批中心 SQLite 存储。
 func NewApprovalsStore(db *DB) *ApprovalsStore {
 	return &ApprovalsStore{db: db}
 }
+
+// SetCreateAudit 装配 approval_create 审计钩子（nil 安全，未装配则不触发）。
+func (s *ApprovalsStore) SetCreateAudit(f approvals.CreateAuditFunc) { s.onCreate = f }
 
 const approvalColumns = "id, action_type, display, note, method, path, query, body_retained, project_id, requester, status, decided_by, decided_at, decision_note, result, http_status, created_at"
 
@@ -37,6 +41,7 @@ func (s *ApprovalsStore) CreateApprovalTicket(req approvals.TicketRequest) (appr
 	if err != nil {
 		return approvals.ApprovalTicket{}, err
 	}
+	approvals.FireCreateAudit(s.onCreate, ticket)
 	return ticket, nil
 }
 

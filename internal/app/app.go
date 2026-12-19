@@ -490,7 +490,20 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	toolsInspectHandler := handler.NewToolsInspectHandler(toolsinspect.NewService(toolsinspect.Default(), toolsinspect.ExecProber{}), log.Logger)
 	toolsInspectHandler.SetAudit(auditSvc)
 	componentsHandler := handler.NewComponentsHandler(database.NewComponentsStore(db), cfg, handler.NewDBComponentsProjectAccess(db))
-	approvalsHandler := handler.NewApprovalsHandler(database.NewApprovalsStore(db), cfg, log.Logger)
+	approvalsStore := database.NewApprovalsStore(db)
+	approvalsStore.SetCreateAudit(func(id, actionType, requester string) {
+		auditSvc.RecordSystem(audit.Entry{
+			Category:     "approvals",
+			Action:       "approval_create",
+			Result:       "success",
+			Actor:        requester,
+			Message:      "创建审批单",
+			ResourceType: "approval",
+			ResourceID:   id,
+			Detail:       map[string]interface{}{"id": id, "action_type": actionType, "requester": requester},
+		})
+	})
+	approvalsHandler := handler.NewApprovalsHandler(approvalsStore, cfg, log.Logger)
 	vulnerabilityHandler := handler.NewVulnerabilityHandler(db, log.Logger)
 	assetHandler := handler.NewAssetHandler(db, log.Logger)
 	projectHandler := handler.NewProjectHandler(db, log.Logger)
