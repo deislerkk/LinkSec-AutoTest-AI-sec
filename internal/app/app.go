@@ -18,6 +18,7 @@ import (
 	"linksec-ai/internal/agent"
 	"linksec-ai/internal/audit"
 	"linksec-ai/internal/authctx"
+	"linksec-ai/internal/bots"
 	"linksec-ai/internal/c2"
 	"linksec-ai/internal/codeaudit"
 	"linksec-ai/internal/config"
@@ -587,6 +588,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	}
 	// 飞书/钉钉长连接（无需公网），启用时在后台启动；后续前端应用配置时会通过 RestartRobotConnections 重启
 	app.startRobotConnections()
+	botsHandler := handler.NewBotsHandler(bots.SnapshotFunc(app.botsSnapshot), cfg, log.Logger)
 	alertCtx, alertCancel := context.WithCancel(context.Background())
 	app.alertCancel = alertCancel
 	go robotHandler.RunVulnerabilityAlertWorker(alertCtx)
@@ -687,6 +689,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		toolsInspectHandler,
 		componentsHandler,
 		approvalsHandler,
+		botsHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
 		assetHandler,
@@ -988,6 +991,28 @@ func (a *App) RestartRobotConnections() {
 	a.startRobotConnections()
 }
 
+// botsSnapshot 生产快照（契约 §5）：无锁聚合 cfg.Robots + 七平台连接句柄状态。
+// 读锁/无锁快照，聚合期间不阻塞 RestartRobotConnections（备忘②）。
+func (a *App) botsSnapshot() ([]bots.BotChannel, bool, error) {
+	handles := map[string]bots.HandleStatus{
+		bots.TypeDingtalk: robotHandleStatus(a.dingCancel != nil),
+		bots.TypeLark:     robotHandleStatus(a.larkCancel != nil),
+		bots.TypeWechat:   robotHandleStatus(a.wechatCancel != nil),
+		bots.TypeTelegram: robotHandleStatus(a.telegramCancel != nil),
+		bots.TypeSlack:    robotHandleStatus(a.slackCancel != nil),
+		bots.TypeDiscord:  robotHandleStatus(a.discordCancel != nil),
+		bots.TypeQQ:       robotHandleStatus(a.qqCancel != nil),
+	}
+	return bots.BuildChannels(a.config.Robots, handles)
+}
+
+func robotHandleStatus(present bool) bots.HandleStatus {
+	if present {
+		return bots.HandleRunning
+	}
+	return bots.HandleAbsent
+}
+
 // setupRoutes 设置路由
 func setupRoutes(
 	router *gin.Engine,
@@ -1007,6 +1032,7 @@ func setupRoutes(
 	toolsInspectHandler *handler.ToolsInspectHandler,
 	componentsHandler *handler.ComponentsHandler,
 	approvalsHandler *handler.ApprovalsHandler,
+	botsHandler *handler.BotsHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
 	assetHandler *handler.AssetHandler,
@@ -1182,8 +1208,8 @@ func setupRoutes(
 		protected.GET("/approvals", approvalsHandler.List)
 		protected.POST("/approvals/:id/approve", approvalsHandler.Approve)
 		protected.POST("/approvals/:id/deny", approvalsHandler.Deny)
-		protected.GET("/bots/types", reserved.Stub("bots", "机器人支持类型"))
-		protected.GET("/bots/channels", reserved.Stub("bots", "机器人通道列表"))
+		protected.GET("/bots/types", botsHandler.ListTypes)
+		protected.GET("/bots/channels", botsHandler.ListChannels)
 		protected.POST("/bots/channels", reserved.Stub("bots", "新增机器人通道"))
 
 		// 对话历史
