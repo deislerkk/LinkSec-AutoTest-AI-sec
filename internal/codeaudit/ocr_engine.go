@@ -118,9 +118,12 @@ func (e *OCREngine) AuditStep(ctx context.Context, req StepAuditRequest) ([]Audi
 	proxyV1 := strings.TrimRight(e.proxy.BaseURL(), "/") + "/v1"
 	minCfg, _ := json.Marshal(map[string]any{
 		"provider": "openai",
-		"baseUrl":  proxyV1,
-		"apiKey":   jobToken,
-		"model":    modelName,
+		"providers": map[string]any{
+			"openai": map[string]any{
+				"url":     proxyV1,
+				"api_key": jobToken,
+			},
+		},
 	})
 	if err := os.WriteFile(filepath.Join(ocrCfgDir, "config.json"), minCfg, 0o600); err != nil {
 		return nil, fmt.Errorf("写入沙箱 OCR 配置失败: %w", err)

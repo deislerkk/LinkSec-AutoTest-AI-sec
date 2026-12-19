@@ -53,6 +53,28 @@ func TestOCRHelperProcess(t *testing.T) {
 		fmt.Fprintf(os.Stderr, "missing sandboxed .opencodereview/config.json: %v\n", err)
 		os.Exit(5)
 	}
+	// 3. config.json 必须是 v1.3.2 providers 段格式（providers.openai.url / api_key 非空）
+	cfgRaw, err := os.ReadFile(home + "/.opencodereview/config.json")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "read .opencodereview/config.json failed: %v\n", err)
+		os.Exit(5)
+	}
+	var cfg struct {
+		Provider  string `json:"provider"`
+		Providers map[string]struct {
+			URL    string `json:"url"`
+			APIKey string `json:"api_key"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal(cfgRaw, &cfg); err != nil {
+		fmt.Fprintf(os.Stderr, "parse .opencodereview/config.json failed: %v\n", err)
+		os.Exit(5)
+	}
+	if cfg.Provider != "openai" || cfg.Providers["openai"].URL == "" || cfg.Providers["openai"].APIKey == "" {
+		fmt.Fprintf(os.Stderr, "config.json must use providers map (provider=%q url=%q api_key_set=%v)\n",
+			cfg.Provider, cfg.Providers["openai"].URL, cfg.Providers["openai"].APIKey != "")
+		os.Exit(5)
+	}
 
 	var outPath, bg string
 	for i := 0; i < len(ocrArgs); i++ {
