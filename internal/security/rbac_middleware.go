@@ -185,6 +185,9 @@ func permissionForRequest(method, fullPath string) string {
 		return "openapi:read"
 	case strings.HasPrefix(path, "/fofa"):
 		return "fofa:execute"
+	case strings.HasPrefix(path, "/gate-test"):
+		// 治理 Gate 一期测试路由（被 Gate 中间件拦截产单，不达 handler）
+		return "terminal:execute"
 	// 功能域路由 → 权限映射（Token 计量 / 源码审计 / 工具巡检 / 组件 / 审批 / 机器人）。
 	// v1.7.21：/usage/tokens 旧端点已删除，前缀分支不再有顺序约束。
 	case strings.HasPrefix(path, "/usage"):
