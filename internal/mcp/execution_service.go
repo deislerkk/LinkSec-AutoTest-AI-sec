@@ -318,9 +318,13 @@ func (s *ExecutionService) Wait(ctx context.Context, executionID string, timeout
 	if entry == nil {
 		return s.getPersistedSnapshot(executionID)
 	}
+	s.mu.Lock()
 	if isExecutionTerminal(entry.exec.Status) {
-		return &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}, nil
+		snap := &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}
+		s.mu.Unlock()
+		return snap, nil
 	}
+	s.mu.Unlock()
 
 	var timeoutCh <-chan time.Time
 	var timer *time.Timer
@@ -332,11 +336,20 @@ func (s *ExecutionService) Wait(ctx context.Context, executionID string, timeout
 
 	select {
 	case <-entry.done:
-		return &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}, nil
+		s.mu.Lock()
+		snap := &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}
+		s.mu.Unlock()
+		return snap, nil
 	case <-timeoutCh:
-		return &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}, ErrExecutionWaitTimeout
+		s.mu.Lock()
+		snap := &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}
+		s.mu.Unlock()
+		return snap, ErrExecutionWaitTimeout
 	case <-ctxDone(ctx):
-		return &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}, ctx.Err()
+		s.mu.Lock()
+		snap := &ExecutionSnapshot{Execution: cloneToolExecution(entry.exec)}
+		s.mu.Unlock()
+		return snap, ctx.Err()
 	}
 }
 
