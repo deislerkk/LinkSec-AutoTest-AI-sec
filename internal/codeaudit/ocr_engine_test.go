@@ -70,9 +70,10 @@ func TestOCRHelperProcess(t *testing.T) {
 		fmt.Fprintf(os.Stderr, "parse .opencodereview/config.json failed: %v\n", err)
 		os.Exit(5)
 	}
-	if cfg.Provider != "openai" || cfg.Providers["openai"].URL == "" || cfg.Providers["openai"].APIKey == "" {
-		fmt.Fprintf(os.Stderr, "config.json must use providers map (provider=%q url=%q api_key_set=%v)\n",
-			cfg.Provider, cfg.Providers["openai"].URL, cfg.Providers["openai"].APIKey != "")
+	gatewayURL := strings.TrimRight(os.Getenv("OPENAI_BASE_URL"), "/")
+	if cfg.Provider != "openai" || cfg.Providers["openai"].URL != gatewayURL || cfg.Providers["openai"].APIKey == "" {
+		fmt.Fprintf(os.Stderr, "config.json must use providers map (provider=%q url=%q want_url=%q api_key_set=%v)\n",
+			cfg.Provider, cfg.Providers["openai"].URL, gatewayURL, cfg.Providers["openai"].APIKey != "")
 		os.Exit(5)
 	}
 
