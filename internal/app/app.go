@@ -18,6 +18,7 @@ import (
 	"linksec-ai/internal/agent"
 	"linksec-ai/internal/audit"
 	"linksec-ai/internal/authctx"
+	"linksec-ai/internal/bots"
 	"linksec-ai/internal/c2"
 	"linksec-ai/internal/codeaudit"
 	"linksec-ai/internal/config"
@@ -587,6 +588,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	}
 	// 飞书/钉钉长连接（无需公网），启用时在后台启动；后续前端应用配置时会通过 RestartRobotConnections 重启
 	app.startRobotConnections()
+	botsHandler := handler.NewBotsHandler(bots.SnapshotFunc(app.botsSnapshot), cfg, log.Logger)
 	alertCtx, alertCancel := context.WithCancel(context.Background())
 	app.alertCancel = alertCancel
 	go robotHandler.RunVulnerabilityAlertWorker(alertCtx)
@@ -687,6 +689,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		toolsInspectHandler,
 		componentsHandler,
 		approvalsHandler,
+		botsHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
 		assetHandler,
@@ -988,6 +991,39 @@ func (a *App) RestartRobotConnections() {
 	a.startRobotConnections()
 }
 
+// botsSnapshot 生产快照（契约 §5）：robotMu 短临界区复制七平台连接句柄瞬时布尔态，
+// 释放锁后在锁外聚合/映射（备忘①五态判定）。备忘②禁止的是聚合期间持锁，非禁任何持锁。
+func (a *App) botsSnapshot() ([]bots.BotChannel, bool, error) {
+	a.robotMu.Lock()
+	ding := a.dingCancel != nil
+	lark := a.larkCancel != nil
+	wechat := a.wechatCancel != nil
+	telegram := a.telegramCancel != nil
+	slack := a.slackCancel != nil
+	discord := a.discordCancel != nil
+	qq := a.qqCancel != nil
+	a.robotMu.Unlock()
+
+	// 锁外聚合/映射（备忘①五态判定）。
+	handles := map[string]bots.HandleStatus{
+		bots.TypeDingtalk: robotHandleStatus(ding),
+		bots.TypeLark:     robotHandleStatus(lark),
+		bots.TypeWechat:   robotHandleStatus(wechat),
+		bots.TypeTelegram: robotHandleStatus(telegram),
+		bots.TypeSlack:    robotHandleStatus(slack),
+		bots.TypeDiscord:  robotHandleStatus(discord),
+		bots.TypeQQ:       robotHandleStatus(qq),
+	}
+	return bots.BuildChannels(a.config.Robots, handles)
+}
+
+func robotHandleStatus(present bool) bots.HandleStatus {
+	if present {
+		return bots.HandleRunning
+	}
+	return bots.HandleAbsent
+}
+
 // setupRoutes 设置路由
 func setupRoutes(
 	router *gin.Engine,
@@ -1007,6 +1043,7 @@ func setupRoutes(
 	toolsInspectHandler *handler.ToolsInspectHandler,
 	componentsHandler *handler.ComponentsHandler,
 	approvalsHandler *handler.ApprovalsHandler,
+	botsHandler *handler.BotsHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
 	assetHandler *handler.AssetHandler,
@@ -1182,8 +1219,8 @@ func setupRoutes(
 		protected.GET("/approvals", approvalsHandler.List)
 		protected.POST("/approvals/:id/approve", approvalsHandler.Approve)
 		protected.POST("/approvals/:id/deny", approvalsHandler.Deny)
-		protected.GET("/bots/types", reserved.Stub("bots", "机器人支持类型"))
-		protected.GET("/bots/channels", reserved.Stub("bots", "机器人通道列表"))
+		protected.GET("/bots/types", botsHandler.ListTypes)
+		protected.GET("/bots/channels", botsHandler.ListChannels)
 		protected.POST("/bots/channels", reserved.Stub("bots", "新增机器人通道"))
 
 		// 对话历史
