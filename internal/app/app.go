@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"linksec-ai/internal/agent"
+	"linksec-ai/internal/approvals"
 	"linksec-ai/internal/audit"
 	"linksec-ai/internal/authctx"
 	"linksec-ai/internal/bots"
@@ -689,6 +690,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		toolsInspectHandler,
 		componentsHandler,
 		approvalsHandler,
+		approvalsStore,
 		botsHandler,
 		app, // 传递 App 实例以便动态获取 knowledgeHandler
 		vulnerabilityHandler,
@@ -1043,6 +1045,7 @@ func setupRoutes(
 	toolsInspectHandler *handler.ToolsInspectHandler,
 	componentsHandler *handler.ComponentsHandler,
 	approvalsHandler *handler.ApprovalsHandler,
+	approvalsStore approvals.Store,
 	botsHandler *handler.BotsHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
@@ -1103,6 +1106,12 @@ func setupRoutes(
 			})
 		}
 	}))
+	// 治理 Gate：鉴权 + RBAC 之后、域 handler 之前装配（契约 approvals/api.md v1.1 §1.2）
+	approvalsGateRouter := approvals.NewGateRouter()
+	if err := approvalsGateRouter.Register(approvals.GateRoute{Method: "POST", PathPrefix: "/api/gate-test/demo", Domain: "test", ActionType: approvals.ActionTerminalCommand, RiskLevel: approvals.RiskHigh, Display: "测试治理操作"}); err != nil {
+		app.logger.Warn("治理路由注册失败: " + err.Error())
+	}
+	protected.Use(approvalsGateRouter.GateMiddleware(approvalsStore, security.ContextUsernameKey))
 	{
 		protected.GET("/rbac/me", rbacHandler.Me)
 		protected.GET("/rbac/metadata", rbacHandler.Metadata)
@@ -1219,6 +1228,8 @@ func setupRoutes(
 		protected.GET("/approvals", approvalsHandler.List)
 		protected.POST("/approvals/:id/approve", approvalsHandler.Approve)
 		protected.POST("/approvals/:id/deny", approvalsHandler.Deny)
+		// 治理 Gate 测试路由（一期框架演示，被 Gate 中间件拦截，不达此 handler）
+		protected.POST("/gate-test/demo", reserved.Stub("approvals-gate", "治理 Gate 测试路由"))
 		protected.GET("/bots/types", botsHandler.ListTypes)
 		protected.GET("/bots/channels", botsHandler.ListChannels)
 		protected.POST("/bots/channels", reserved.Stub("bots", "新增机器人通道"))
