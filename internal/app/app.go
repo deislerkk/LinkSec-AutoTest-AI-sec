@@ -991,17 +991,28 @@ func (a *App) RestartRobotConnections() {
 	a.startRobotConnections()
 }
 
-// botsSnapshot 生产快照（契约 §5）：无锁聚合 cfg.Robots + 七平台连接句柄状态。
-// 读锁/无锁快照，聚合期间不阻塞 RestartRobotConnections（备忘②）。
+// botsSnapshot 生产快照（契约 §5）：robotMu 短临界区复制七平台连接句柄瞬时布尔态，
+// 释放锁后在锁外聚合/映射（备忘①五态判定）。备忘②禁止的是聚合期间持锁，非禁任何持锁。
 func (a *App) botsSnapshot() ([]bots.BotChannel, bool, error) {
+	a.robotMu.Lock()
+	ding := a.dingCancel != nil
+	lark := a.larkCancel != nil
+	wechat := a.wechatCancel != nil
+	telegram := a.telegramCancel != nil
+	slack := a.slackCancel != nil
+	discord := a.discordCancel != nil
+	qq := a.qqCancel != nil
+	a.robotMu.Unlock()
+
+	// 锁外聚合/映射（备忘①五态判定）。
 	handles := map[string]bots.HandleStatus{
-		bots.TypeDingtalk: robotHandleStatus(a.dingCancel != nil),
-		bots.TypeLark:     robotHandleStatus(a.larkCancel != nil),
-		bots.TypeWechat:   robotHandleStatus(a.wechatCancel != nil),
-		bots.TypeTelegram: robotHandleStatus(a.telegramCancel != nil),
-		bots.TypeSlack:    robotHandleStatus(a.slackCancel != nil),
-		bots.TypeDiscord:  robotHandleStatus(a.discordCancel != nil),
-		bots.TypeQQ:       robotHandleStatus(a.qqCancel != nil),
+		bots.TypeDingtalk: robotHandleStatus(ding),
+		bots.TypeLark:     robotHandleStatus(lark),
+		bots.TypeWechat:   robotHandleStatus(wechat),
+		bots.TypeTelegram: robotHandleStatus(telegram),
+		bots.TypeSlack:    robotHandleStatus(slack),
+		bots.TypeDiscord:  robotHandleStatus(discord),
+		bots.TypeQQ:       robotHandleStatus(qq),
 	}
 	return bots.BuildChannels(a.config.Robots, handles)
 }
