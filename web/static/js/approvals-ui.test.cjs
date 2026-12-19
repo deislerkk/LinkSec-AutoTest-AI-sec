@@ -65,6 +65,7 @@ test('approvals.js wires v1.0 endpoints, v1.1 action_type/risk_level, SoD guard,
     assert.match(src, /apApproveTicket/, 'must expose apApproveTicket');
     assert.match(src, /apDenyTicket/, 'must expose apDenyTicket');
     assert.match(src, /showApprovalIntakeBanner/, 'must expose showApprovalIntakeBanner for 202 intake');
+    assert.match(src, /ap-sod-disabled/, 'must re-enforce SoD disabled state after applyRBACToUI');
 });
 
 test('router.js, auth.js, and rbac-guards.js wire approvals page and permissions', () => {

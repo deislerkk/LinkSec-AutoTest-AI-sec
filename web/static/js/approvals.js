@@ -264,8 +264,12 @@
                 denyBtn.setAttribute('data-require-permission', 'approval:write');
 
                 if (isSelf) {
+                    approveBtn.classList.add('ap-sod-disabled');
+                    denyBtn.classList.add('ap-sod-disabled');
                     approveBtn.disabled = true;
                     denyBtn.disabled = true;
+                    approveBtn.setAttribute('aria-disabled', 'true');
+                    denyBtn.setAttribute('aria-disabled', 'true');
                     approveBtn.title = apT('approvalsPage.sodBlockedHint', '职责分离：不可审批自己发起的请求');
                     denyBtn.title = apT('approvalsPage.sodBlockedHint', '职责分离：不可审批自己发起的请求');
                 } else {
@@ -293,6 +297,16 @@
         if (typeof window.applyRBACToUI === 'function') {
             window.applyRBACToUI();
         }
+        apEnforceSodDisabled();
+    }
+
+    function apEnforceSodDisabled() {
+        const box = document.getElementById('ap-list-container');
+        if (!box) return;
+        box.querySelectorAll('.ap-sod-disabled').forEach(function (btn) {
+            btn.disabled = true;
+            btn.setAttribute('aria-disabled', 'true');
+        });
     }
 
     async function apSubmitDecision(id, suffix, note) {
@@ -362,6 +376,7 @@
         if (typeof window.applyRBACToUI === 'function') {
             window.applyRBACToUI();
         }
+        apEnforceSodDisabled();
     }
 
     window.initApprovalsPage = initApprovalsPage;
