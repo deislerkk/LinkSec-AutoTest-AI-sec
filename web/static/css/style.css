@@ -47549,3 +47549,42 @@ html[data-theme="dark"] .ti-cmd-code { background: rgba(255, 255, 255, 0.08); }
 .ca-plan-warnings-title { font-size: 12px; font-weight: 600; color: #b45309; margin-top: 6px; }
 .ca-banner-body { display: flex; flex-direction: column; gap: 3px; }
 .ca-banner-warning-item { font-size: 12px; opacity: 0.92; }
+
+/* ══════════ 线 6 Task 2：审批中心工作台 ══════════ */
+.ap-page { display: flex; flex-direction: column; gap: 14px; }
+.ap-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.ap-filter-item { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.ap-loading-indicator { font-size: 12px; color: var(--primary-color, #0066ff); }
+.ap-intake-banner { padding: 10px 14px; border-radius: 8px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #92400e; display: flex; flex-direction: column; gap: 4px; }
+html[data-theme="dark"] .ap-intake-banner { color: #fcd34d; }
+.ap-intake-title { font-weight: 600; font-size: 13px; }
+.ap-intake-detail { font-size: 12px; font-family: var(--mono-font, monospace); }
+.ap-error-banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; background: rgba(220, 53, 69, 0.12); border: 1px solid rgba(220, 53, 69, 0.35); color: #b91c1c; }
+.ap-list-container { display: flex; flex-direction: column; gap: 12px; }
+.ap-empty { text-align: center; opacity: 0.65; padding: 28px 12px; border: 1px dashed var(--border-color, #ddd); border-radius: 10px; }
+.ap-ticket-card { border: 1px solid var(--border-color, #ddd); border-radius: 10px; padding: 14px 16px; background: var(--card-bg, #fff); display: flex; flex-direction: column; gap: 8px; }
+.ap-ticket-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ap-ticket-title { font-weight: 600; font-size: 14px; }
+.ap-ticket-id { margin-left: auto; font-family: var(--mono-font, monospace); font-size: 12px; opacity: 0.72; }
+.ap-risk-badge, .ap-action-badge, .ap-status-badge { display: inline-flex; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+.ap-risk-critical { background: rgba(220, 53, 69, 0.16); color: #b91c1c; }
+.ap-risk-high { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.ap-action-badge { background: rgba(64, 132, 244, 0.12); color: #2b62c9; }
+.ap-status-pending { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.ap-status-approved { background: rgba(34, 197, 94, 0.14); color: #15803d; }
+.ap-status-denied { background: rgba(220, 53, 69, 0.14); color: #b91c1c; }
+.ap-status-executed { background: rgba(64, 132, 244, 0.14); color: #2b62c9; }
+.ap-status-failed { background: rgba(148, 163, 184, 0.22); color: #475569; }
+html[data-theme="dark"] .ap-risk-critical, html[data-theme="dark"] .ap-status-denied { color: #fca5a5; }
+html[data-theme="dark"] .ap-risk-high, html[data-theme="dark"] .ap-status-pending { color: #fcd34d; }
+html[data-theme="dark"] .ap-status-approved { color: #86efac; }
+.ap-mono { font-family: var(--mono-font, monospace); font-size: 12px; }
+.ap-body-preview { margin: 0; padding: 8px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.04); font-family: var(--mono-font, monospace); font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+html[data-theme="dark"] .ap-body-preview { background: rgba(255, 255, 255, 0.06); }
+.ap-ticket-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; opacity: 0.78; }
+.ap-ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border-color, #eee); }
+.ap-note-input { flex: 1 1 220px; }
+.ap-sod-hint { font-size: 12px; color: #b45309; }
+html[data-theme="dark"] .ap-sod-hint { color: #fcd34d; }
+.ap-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.ap-page-meta { font-size: 12px; opacity: 0.78; }

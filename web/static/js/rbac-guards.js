@@ -227,6 +227,10 @@
 
         // 工具巡检（修复指引生成）
         tiRepairAll: 'tools:write',
+
+        // 审批中心（通过 / 驳回）
+        apApproveTicket: 'approval:write',
+        apDenyTicket: 'approval:write',
     };
 
     const NAMESPACE_WRITE_HANDLER_PERMISSIONS = {
