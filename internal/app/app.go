@@ -493,6 +493,10 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 	toolsInspectHandler.SetAudit(auditSvc)
 	componentsHandler := handler.NewComponentsHandler(database.NewComponentsStore(db), cfg, handler.NewDBComponentsProjectAccess(db))
 	approvalsStore := database.NewApprovalsStore(db)
+	if err := approvalsStore.EnsureReplaySchema(); err != nil {
+		caTTLCancel()
+		return nil, fmt.Errorf("初始化审批回放存储失败: %w", err)
+	}
 	approvalsStore.SetCreateAudit(func(id, actionType, requester string) {
 		auditSvc.RecordSystem(audit.Entry{
 			Category:     "approvals",
@@ -506,6 +510,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath string) (*App, error
 		})
 	})
 	approvalsHandler := handler.NewApprovalsHandler(approvalsStore, cfg, log.Logger)
+	approvalsHandler.SetAudit(auditSvc)
 	vulnerabilityHandler := handler.NewVulnerabilityHandler(db, log.Logger)
 	assetHandler := handler.NewAssetHandler(db, log.Logger)
 	projectHandler := handler.NewProjectHandler(db, log.Logger)
@@ -1045,7 +1050,7 @@ func setupRoutes(
 	toolsInspectHandler *handler.ToolsInspectHandler,
 	componentsHandler *handler.ComponentsHandler,
 	approvalsHandler *handler.ApprovalsHandler,
-	approvalsStore approvals.Store,
+	approvalsStore approvals.ReplayStore,
 	botsHandler *handler.BotsHandler,
 	app *App, // 传递 App 实例以便动态获取 knowledgeHandler
 	vulnerabilityHandler *handler.VulnerabilityHandler,
@@ -1108,9 +1113,9 @@ func setupRoutes(
 	}))
 	// 治理 Gate：鉴权 + RBAC 之后、域 handler 之前装配（契约 approvals/api.md v1.1 §1.2）。
 	// 注：Gate 中间件 panic 兜底依赖 gin.Default 自带 Recovery；若改用 gin.New() 裸引擎须自行装配 Recovery。
-	approvalsGateRouter := approvals.NewGateRouter()
-	if err := approvalsGateRouter.Register(approvals.GateRoute{Method: "POST", PathPrefix: "/api/gate-test/demo", Domain: "test", ActionType: approvals.ActionTerminalCommand, RiskLevel: approvals.RiskHigh, Display: "测试治理操作"}); err != nil {
-		app.logger.Warn("治理路由注册失败: " + err.Error())
+	approvalsGateRouter, err := approvals.NewDefaultGateRouter()
+	if err != nil {
+		panic("治理路由注册失败: " + err.Error())
 	}
 	protected.Use(approvalsGateRouter.GateMiddleware(approvalsStore, security.ContextUsernameKey))
 	{
@@ -1229,6 +1234,7 @@ func setupRoutes(
 		protected.GET("/approvals", approvalsHandler.List)
 		protected.POST("/approvals/:id/approve", approvalsHandler.Approve)
 		protected.POST("/approvals/:id/deny", approvalsHandler.Deny)
+		protected.POST("/approvals/:id/replay", approvalsHandler.Replay)
 		// 治理 Gate 测试路由（一期框架演示，被 Gate 中间件拦截，不达此 handler）
 		protected.POST("/gate-test/demo", reserved.Stub("approvals-gate", "治理 Gate 测试路由"))
 		protected.GET("/bots/types", botsHandler.ListTypes)
@@ -1611,6 +1617,13 @@ func setupRoutes(
 	// OpenAPI规范（需要认证，避免暴露API结构信息）
 	protected.GET("/openapi/spec", openAPIHandler.GetOpenAPISpec)
 
+	// Capture only already-registered frozen business handlers in a private
+	// dispatcher; public Auth→RBAC→Gate ordering above remains unchanged.
+	if err := wireApprovalsReplay(router, approvalsHandler, approvalsStore, approvalsGateRouter, auditSvc,
+		func() bool { return app.c2Manager != nil }); err != nil {
+		panic("审批回放装配失败: " + err.Error())
+	}
+
 	// API文档页面（公开访问，但需要登录后才能使用API）
 	router.GET("/api-docs", func(c *gin.Context) {
 		c.HTML(http.StatusOK, "api-docs.html", nil)
@@ -1628,6 +1641,34 @@ func setupRoutes(
 		}
 		c.HTML(http.StatusOK, "index.html", gin.H{"Version": version})
 	})
+}
+
+type approvalsReplayAuditor interface{ RecordSystem(audit.Entry) }
+
+func wireApprovalsReplay(router *gin.Engine, h *handler.ApprovalsHandler, store approvals.ReplayStore,
+	gate *approvals.GateRouter, auditor approvalsReplayAuditor, c2Enabled func() bool) error {
+	target, err := handler.NewApprovalReplayTarget(router.Routes(), store, c2Enabled)
+	if err != nil {
+		return err
+	}
+	h.SetReplayExecutor(approvals.NewReplayExecutor(store, gate, target, func(ev approvals.ReplayEvent) {
+		if auditor == nil {
+			return
+		}
+		result := "failure"
+		if ev.Status == approvals.StatusExecuted {
+			result = "success"
+		}
+		auditor.RecordSystem(audit.Entry{
+			Category: "approvals", Action: "approval_exec", Actor: ev.Actor, Result: result,
+			Message: "回放审批操作", ResourceType: "approval", ResourceID: ev.ID,
+			Detail: map[string]interface{}{
+				"id": ev.ID, "attempts": ev.Attempts, "Actor": ev.Actor, "on_behalf_of": ev.OnBehalfOf,
+				"http_status": ev.HTTPStatus, "status": ev.Status, "result": ev.Result,
+			},
+		})
+	}))
+	return nil
 }
 
 // registerWebshellTools 注册 WebShell 相关 MCP 工具，供 AI 助手在指定连接上执行命令与文件操作
