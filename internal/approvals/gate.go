@@ -43,6 +43,9 @@ type GateRouter struct {
 // NewGateRouter 构造空路由表。
 func NewGateRouter() *GateRouter { return &GateRouter{} }
 
+// Entries returns a defensive copy for assembly-time consumers.
+func (r *GateRouter) Entries() []GateRoute { return append([]GateRoute(nil), r.routes...) }
+
 // NewDefaultGateRouter registers the frozen v1.1 §6 list (v1.2 Q1a/Q6a).
 // The returned table is assembled once, before serving requests.
 func NewDefaultGateRouter() (*GateRouter, error) {
@@ -141,6 +144,10 @@ func gatePathPrefix(prefix, path string) bool {
 // requester 从上下文捕获 username（usernameKey），空值经 BuildTicket 回退 anonymous。
 func (r *GateRouter) GateMiddleware(store Store, usernameKey string) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if _, internal := ReplayGrantForRequest(c.Request); internal {
+			c.Next()
+			return
+		}
 		route, ok := r.Match(c.Request.Method, c.Request.URL.Path)
 		if !ok {
 			c.Next()

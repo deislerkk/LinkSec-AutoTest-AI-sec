@@ -253,3 +253,25 @@ func TestReplayEmptyContentTypeAndNoCredentialForwarding(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReplayStreamingTimeoutPreservesWrittenHTTPStatus(t *testing.T) {
+	s := NewMemStore()
+	a := replayTicket(t, s)
+	var cancel context.CancelFunc
+	e := replayExecutor(t, s, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "data: fixture\n\n")
+		w.(http.Flusher).Flush()
+		cancel()
+		<-r.Context().Done()
+	}), nil)
+	e.timeoutContext = func(parent context.Context, _ time.Duration) (context.Context, context.CancelFunc) {
+		ctx, c := context.WithCancel(parent)
+		cancel = c
+		return ctx, c
+	}
+	got, err := e.Replay(context.Background(), a.ID, "carol")
+	if err != nil || got.HTTPStatus != 200 || got.Status != StatusApproved || !strings.Contains(got.Result, `"kind":"timeout"`) {
+		t.Fatalf("streaming timeout: %+v %v", got, err)
+	}
+}

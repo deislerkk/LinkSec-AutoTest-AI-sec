@@ -1,17 +1,221 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 
 	"linksec-ai/internal/approvals"
+	"linksec-ai/internal/authctx"
 	"linksec-ai/internal/security"
 )
+
+func replayHTTPFixture(t *testing.T, business gin.HandlerFunc, c2Enabled func() bool) (*gin.Engine, *approvals.MemStore, http.Handler) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	s := approvals.NewMemStore()
+	gate, err := approvals.NewDefaultGateRouter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := gin.New()
+	for _, route := range gate.Entries() {
+		source.Handle(route.Method, route.PathPrefix, business)
+	}
+	target, err := NewApprovalReplayTarget(source.Routes(), s, c2Enabled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewApprovalsHandler(s, nil, nil)
+	h.SetReplayExecutor(approvals.NewReplayExecutor(s, gate, target, nil))
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		user := c.GetHeader("X-Test-Username")
+		if user == "" {
+			c.AbortWithStatus(401)
+			return
+		}
+		permissions := map[string]bool{"approval:read": true, "approval:write": true, "terminal:execute": true, "c2:write": true, "webshell:write": true}
+		if user == "no-permission" {
+			permissions = map[string]bool{}
+		}
+		c.Set(security.ContextSessionKey, security.Session{UserID: user, Username: user, Scope: "all", Permissions: permissions})
+		c.Set(security.ContextUsernameKey, user)
+		c.Next()
+	})
+	r.Use(security.RBACMiddleware(nil))
+	r.Use(gate.GateMiddleware(s, security.ContextUsernameKey))
+	r.GET("/api/approvals", h.List)
+	r.POST("/api/approvals/:id/replay", h.Replay)
+	for _, route := range gate.Entries() {
+		r.Handle(route.Method, route.PathPrefix, business)
+	}
+	return r, s, target
+}
+
+func TestApprovalsReplayHTTPIdentityGateBypassAndNoBodyLeak(t *testing.T) {
+	var calls atomic.Int32
+	r, s, target := replayHTTPFixture(t, func(c *gin.Context) {
+		calls.Add(1)
+		sess, ok := security.CurrentSession(c)
+		principal, pok := authctx.PrincipalFromContext(c.Request.Context())
+		if !ok || !pok || sess.Username != "system:replay" || sess.UserID != "system:replay" || principal.Username != "system:replay" || sess.Token != "" || len(sess.Permissions) != 1 || !sess.Permissions["terminal:execute"] {
+			t.Errorf("identity: %+v %+v", sess, principal)
+		}
+		c.JSON(201, gin.H{"secret": "RESPONSE_SECRET"})
+	}, nil)
+	// Even the private dispatcher rejects a network-shaped request and forged headers.
+	forged := httptest.NewRequest("POST", "/api/terminal/run", nil)
+	forged.Header.Set("X-Approval-Replay", "true")
+	forged.Header.Set("X-Replay-Actor", "system:replay")
+	w := httptest.NewRecorder()
+	target.ServeHTTP(w, forged)
+	if w.Code != 403 || calls.Load() != 0 {
+		t.Fatalf("forged private dispatch: %d", w.Code)
+	}
+	for _, user := range []string{"", "no-permission"} {
+		w = httptest.NewRecorder()
+		req := httptest.NewRequest("POST", "/api/terminal/run", nil)
+		req.Header.Set("X-Test-Username", user)
+		r.ServeHTTP(w, req)
+		want := 401
+		if user != "" {
+			want = 403
+		}
+		if w.Code != want {
+			t.Fatalf("auth precedence: %d want %d", w.Code, want)
+		}
+	}
+	_, total, _ := s.ListApprovals("", 10, 0)
+	if total != 0 {
+		t.Fatal("unauthorized request created tickets")
+	}
+	w = httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/terminal/run", strings.NewReader(strings.Repeat("p", 201)+"REQUEST_SECRET_TAIL"))
+	req.Header.Set("X-Test-Username", "alice")
+	req.Header.Set("X-Approval-Replay", "true")
+	r.ServeHTTP(w, req)
+	if w.Code != 202 || calls.Load() != 0 {
+		t.Fatalf("external bypass: %d %s", w.Code, w.Body.String())
+	}
+	items, _, _ := s.ListApprovals("", 10, 0)
+	a := items[0]
+	if a.Requester != "alice" {
+		t.Fatalf("requester %q", a.Requester)
+	}
+	_, _ = s.Decide(a.ID, approvals.StatusApproved, "bob", "")
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest("POST", "/api/approvals/"+a.ID+"/replay", strings.NewReader(`{"path":"/api/other","attempts":0}`))
+	req.Header.Set("X-Test-Username", "carol")
+	r.ServeHTTP(w, req)
+	if w.Code != 200 || calls.Load() != 1 || !strings.Contains(w.Body.String(), `"status":"executed"`) || !strings.Contains(w.Body.String(), `"http_status":201`) {
+		t.Fatalf("replay: %d %s calls=%d", w.Code, w.Body.String(), calls.Load())
+	}
+	if strings.Contains(w.Body.String(), "body_retained") || strings.Contains(w.Body.String(), "REQUEST_SECRET_TAIL") || strings.Contains(w.Body.String(), "RESPONSE_SECRET") {
+		t.Fatalf("replay leaked snapshot/output: %s", w.Body.String())
+	}
+	_, total, _ = s.ListApprovals("", 10, 0)
+	if total != 1 {
+		t.Fatalf("replay created %d tickets", total)
+	}
+}
+
+func TestApprovalsReplayHTTPErrorOrder(t *testing.T) {
+	r, s, _ := replayHTTPFixture(t, func(c *gin.Context) { t.Error("rejected request executed") }, nil)
+	a := seedApproval(t, s, "alice")
+	for _, tc := range []struct {
+		id, user string
+		code     int
+		state    string
+	}{
+		{"missing", "alice", 404, ""}, {a.ID, "alice", 403, ""}, {a.ID, "carol", 409, "pending"},
+	} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", "/api/approvals/"+tc.id+"/replay", nil)
+		req.Header.Set("X-Test-Username", tc.user)
+		r.ServeHTTP(w, req)
+		if w.Code != tc.code || !strings.Contains(w.Body.String(), tc.state) {
+			t.Errorf("%+v: %d %s", tc, w.Code, w.Body.String())
+		}
+	}
+	_, _ = s.Decide(a.ID, approvals.StatusDenied, "bob", "")
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/approvals/"+a.ID+"/replay", nil)
+	req.Header.Set("X-Test-Username", "alice")
+	r.ServeHTTP(w, req)
+	if w.Code != 403 {
+		t.Fatalf("SoD before terminal status: %d", w.Code)
+	}
+}
+
+func TestApprovalsReplayMultipartRoundTrip(t *testing.T) {
+	r, s, _ := replayHTTPFixture(t, func(c *gin.Context) {
+		if c.PostForm("session_id") != "session-fixture" || c.PostForm("remote_path") != "fixture.txt" {
+			t.Error("multipart fields lost")
+		}
+		f, _, err := c.Request.FormFile("file")
+		if err != nil {
+			t.Error(err)
+			c.Status(400)
+			return
+		}
+		defer f.Close()
+		body, _ := io.ReadAll(f)
+		if string(body) != "binary\x00fixture" {
+			t.Errorf("multipart body %q", body)
+		}
+		c.Status(204)
+	}, nil)
+	var b bytes.Buffer
+	mw := multipart.NewWriter(&b)
+	_ = mw.WriteField("session_id", "session-fixture")
+	_ = mw.WriteField("remote_path", "fixture.txt")
+	f, _ := mw.CreateFormFile("file", "fixture.txt")
+	_, _ = io.WriteString(f, "binary\x00fixture")
+	_ = mw.Close()
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/c2/files/upload", &b)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Test-Username", "alice")
+	r.ServeHTTP(w, req)
+	if w.Code != 202 {
+		t.Fatalf("intake %d", w.Code)
+	}
+	items, _, _ := s.ListApprovals("", 10, 0)
+	a := items[0]
+	_, _ = s.Decide(a.ID, approvals.StatusApproved, "bob", "")
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest("POST", "/api/approvals/"+a.ID+"/replay", nil)
+	req.Header.Set("X-Test-Username", "carol")
+	r.ServeHTTP(w, req)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"http_status":204`) {
+		t.Fatalf("multipart replay %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestApprovalsReplayC2DisabledAndMissingRoutes(t *testing.T) {
+	r, s, _ := replayHTTPFixture(t, func(c *gin.Context) { t.Error("disabled c2 executed") }, func() bool { return false })
+	a, _ := s.CreateApprovalTicket(approvals.TicketRequest{ActionType: approvals.ActionC2Command, Method: "POST", Path: "/api/c2/tasks", Requester: "alice"})
+	_, _ = s.Decide(a.ID, approvals.StatusApproved, "bob", "")
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/approvals/"+a.ID+"/replay", nil)
+	req.Header.Set("X-Test-Username", "carol")
+	r.ServeHTTP(w, req)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"http_status":503`) {
+		t.Fatalf("c2 disabled %d %s", w.Code, w.Body.String())
+	}
+	if _, err := NewApprovalReplayTarget(nil, s, nil); err == nil {
+		t.Fatal("incomplete frozen target list accepted")
+	}
+}
 
 type fakeApprovalsAuditor struct {
 	called   bool
