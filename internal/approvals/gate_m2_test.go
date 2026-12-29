@@ -1,9 +1,23 @@
 package approvals
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func TestGateRetainsExactContentType(t *testing.T) {
+	s := NewMemStore()
+	r := newGateTestRouter(s)
+	req := httptest.NewRequest(http.MethodPost, "/api/gate-test/demo", strings.NewReader("raw multipart fixture"))
+	req.Header.Set("Content-Type", `multipart/form-data; boundary="original-boundary"`)
+	r.ServeHTTP(httptest.NewRecorder(), req)
+	items, _, _ := s.ListApprovals("", 10, 0)
+	if len(items) != 1 || items[0].ContentType != `multipart/form-data; boundary="original-boundary"` {
+		t.Fatalf("media type not retained: %+v", items)
+	}
+}
 
 // Removing a registration, changing its metadata, or treating :id literally
 // must prevent the corresponding real request from receiving the frozen entry.

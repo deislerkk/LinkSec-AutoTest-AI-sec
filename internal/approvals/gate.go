@@ -157,13 +157,14 @@ func (r *GateRouter) GateMiddleware(store Store, usernameKey string) gin.Handler
 		}
 		requester := c.GetString(usernameKey)
 		ticket, err := store.CreateApprovalTicket(TicketRequest{
-			ActionType: route.ActionType,
-			Display:    route.Display,
-			Method:     c.Request.Method,
-			Path:       c.Request.URL.Path,
-			Query:      c.Request.URL.RawQuery,
-			Body:       body,
-			Requester:  requester,
+			ActionType:  route.ActionType,
+			Display:     route.Display,
+			Method:      c.Request.Method,
+			Path:        c.Request.URL.Path,
+			Query:       c.Request.URL.RawQuery,
+			Body:        body,
+			ContentType: c.Request.Header.Get("Content-Type"),
+			Requester:   requester,
 		})
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "创建审批单失败"})
