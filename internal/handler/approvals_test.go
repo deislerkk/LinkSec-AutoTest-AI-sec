@@ -247,6 +247,55 @@ func TestApprovalsListReplayTerminalResults(t *testing.T) {
 	}
 }
 
+func TestApprovalsReplayActualBusinessEnvelopes(t *testing.T) {
+	for _, tc := range []struct {
+		path, action string
+		reply        interface{}
+	}{
+		{"/api/terminal/run", approvals.ActionTerminalCommand, RunCommandResponse{ExitCode: 1, Error: "PRIVATE_ERROR"}},
+		{"/api/webshell/exec", approvals.ActionWebshellExec, ExecResponse{OK: false, Error: "PRIVATE_ERROR"}},
+		{"/api/webshell/file", approvals.ActionWebshellExec, FileOpResponse{OK: false, Error: "PRIVATE_ERROR"}},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			r, s, _ := replayHTTPFixture(t, func(c *gin.Context) { c.JSON(200, tc.reply) }, nil)
+			a, _ := s.CreateApprovalTicket(approvals.TicketRequest{ActionType: tc.action, Method: "POST", Path: tc.path, Requester: "alice"})
+			_, _ = s.Decide(a.ID, approvals.StatusApproved, "bob", "")
+			for n := 1; n <= 4; n++ {
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest("POST", "/api/approvals/"+a.ID+"/replay", nil)
+				req.Header.Set("X-Test-Username", "carol")
+				r.ServeHTTP(w, req)
+				want := "approved"
+				if n == 4 {
+					want = "failed"
+				}
+				if w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"`+want+`"`) || !strings.Contains(w.Body.String(), `"http_status":200`) || strings.Contains(w.Body.String(), "PRIVATE_ERROR") {
+					t.Fatalf("try %d: %d %s", n, w.Code, w.Body.String())
+				}
+			}
+		})
+	}
+}
+
+func TestApprovalsReplayActualSSECompletion(t *testing.T) {
+	r, s, _ := replayHTTPFixture(t, func(c *gin.Context) {
+		for _, event := range []streamEvent{{T: "out", D: `{"t":"exit","c":0}`, C: 0}, {T: "exit", C: 9}} {
+			raw, _ := json.Marshal(event)
+			c.SSEvent("", string(raw))
+			c.Writer.Flush()
+		}
+	}, nil)
+	a, _ := s.CreateApprovalTicket(approvals.TicketRequest{ActionType: approvals.ActionTerminalCommand, Method: "POST", Path: "/api/terminal/run/stream", Requester: "alice"})
+	_, _ = s.Decide(a.ID, approvals.StatusApproved, "bob", "")
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/approvals/"+a.ID+"/replay", nil)
+	req.Header.Set("X-Test-Username", "carol")
+	r.ServeHTTP(w, req)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"approved"`) || !strings.Contains(w.Body.String(), `\"exit_code\":9`) {
+		t.Fatalf("SSE outcome %d %s", w.Code, w.Body.String())
+	}
+}
+
 type fakeApprovalsAuditor struct {
 	called   bool
 	category string

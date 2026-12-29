@@ -131,7 +131,7 @@ func (e *ReplayExecutor) Replay(parent context.Context, id, requester string) (A
 			go func() { <-stopped; e.release(id) }()
 		}
 	}()
-	w := &replayResponse{header: make(http.Header)}
+	w := &replayResponse{header: make(http.Header), semantics: replaySemantics{path: t.Path}}
 	go func() {
 		outcome := ReplayOutcome{}
 		defer func() {
@@ -187,10 +187,11 @@ func (e *ReplayExecutor) Replay(parent context.Context, id, requester string) (A
 // Discard response bodies rather than attempting to redact arbitrary JSON,
 // SSE, binary payloads or plaintext. Only bounded structural metadata is saved.
 type replayResponse struct {
-	mu     sync.Mutex
-	header http.Header
-	code   int
-	bytes  int64
+	mu        sync.Mutex
+	header    http.Header
+	code      int
+	bytes     int64
+	semantics replaySemantics
 }
 
 func (w *replayResponse) Header() http.Header { return w.header }
@@ -208,6 +209,7 @@ func (w *replayResponse) Write(p []byte) (int, error) {
 		w.code = http.StatusOK
 	}
 	w.bytes += int64(len(p))
+	w.semantics.write(p)
 	return len(p), nil
 }
 func (w *replayResponse) Flush() { w.WriteHeader(http.StatusOK) }
@@ -219,12 +221,29 @@ func (w *replayResponse) outcome(fallback int, kind string, normal bool) ReplayO
 		code = fallback
 	}
 	success := normal && code >= 200 && code < 300
+	var exitCode *int
+	if success && code == http.StatusOK {
+		applies, complete, ok, exit := w.semantics.result()
+		if applies {
+			if complete {
+				exitCode = exit
+			}
+			if !complete {
+				success = false
+				kind = "incomplete_result"
+			} else if !ok {
+				success = false
+				kind = "business_failure"
+			}
+		}
+	}
 	raw, _ := json.Marshal(struct {
 		Kind          string `json:"kind"`
 		Success       bool   `json:"success"`
 		HTTPStatus    int    `json:"http_status"`
 		ResponseBytes int64  `json:"response_bytes"`
-	}{kind, success, code, w.bytes})
+		ExitCode      *int   `json:"exit_code,omitempty"`
+	}{kind, success, code, w.bytes, exitCode})
 	return ReplayOutcome{HTTPStatus: code, Success: success, Summary: string(raw)}
 }
 

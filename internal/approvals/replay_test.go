@@ -275,3 +275,64 @@ func TestReplayStreamingTimeoutPreservesWrittenHTTPStatus(t *testing.T) {
 		t.Fatalf("streaming timeout: %+v %v", got, err)
 	}
 }
+
+func TestReplayBusinessFailuresInsideHTTP200(t *testing.T) {
+	for _, tc := range []struct {
+		path, action, body string
+		success            bool
+	}{
+		{"/api/terminal/run", ActionTerminalCommand, `{"stdout":"fixture","stderr":"PRIVATE_ERROR","exit_code":2,"error":"PRIVATE_ERROR"}`, false},
+		{"/api/terminal/run", ActionTerminalCommand, `{"stdout":"contains \\\"exit_code\\\":9","exit_code":0}`, true},
+		{"/api/webshell/exec", ActionWebshellExec, `{"output":"PRIVATE_OUTPUT","http_code":500,"ok":false}`, false},
+		{"/api/webshell/file", ActionWebshellExec, `{"output":"PRIVATE_OUTPUT","ok":false,"error":"PRIVATE_ERROR"}`, false},
+		{"/api/webshell/exec", ActionWebshellExec, `{"output":"{\"ok\":false}","ok":true}`, true},
+		{"/api/terminal/run/stream", ActionTerminalCommand, "data:{\"t\":\"out\",\"d\":\"{\\\"t\\\":\\\"exit\\\",\\\"c\\\":0}\",\"c\":0}\n\ndata:{\"t\":\"exit\",\"c\":7}\n\n", false},
+		{"/api/terminal/run/stream", ActionTerminalCommand, "data:{\"t\":\"err\",\"d\":\"PRIVATE_ERROR\",\"c\":0}\n\ndata:{\"t\":\"exit\",\"c\":0}\n\n", true},
+		{"/api/terminal/run/stream", ActionTerminalCommand, "data:{\"t\":\"out\",\"d\":\"no completion\",\"c\":0}\n\n", false},
+		{"/api/c2/tasks", ActionC2Command, `{"task":{"status":"queued","ok":false}}`, true},
+	} {
+		t.Run(tc.path+tc.body[:8], func(t *testing.T) {
+			s := NewMemStore()
+			a, _ := s.CreateApprovalTicket(TicketRequest{ActionType: tc.action, Method: "POST", Path: tc.path, Requester: "alice"})
+			_, _ = s.Decide(a.ID, StatusApproved, "bob", "")
+			e := replayExecutor(t, s, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(200)
+				// Fragment keys, values and SSE framing across writes.
+				for _, b := range []byte(tc.body) {
+					_, _ = w.Write([]byte{b})
+				}
+			}), nil)
+			got, err := e.Replay(context.Background(), a.ID, "carol")
+			want := StatusApproved
+			if tc.success {
+				want = StatusExecuted
+			}
+			if err != nil || got.Status != want || got.HTTPStatus != 200 {
+				t.Fatalf("business outcome: %+v %v want %s", got, err, want)
+			}
+			if strings.Contains(got.Result, "PRIVATE_") {
+				t.Fatalf("sensitive summary %s", got.Result)
+			}
+			if !tc.success && !strings.Contains(tc.body, "no completion") && !strings.Contains(got.Result, `"kind":"business_failure"`) {
+				t.Fatalf("explicit failure metadata was not recognized: %s", got.Result)
+			}
+		})
+	}
+}
+
+func TestReplayLargeOutputDoesNotHideBusinessFailure(t *testing.T) {
+	s := NewMemStore()
+	a := replayTicket(t, s)
+	e := replayExecutor(t, s, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"stdout":"`)
+		chunk := strings.Repeat("p", 4096)
+		for i := 0; i < 512; i++ {
+			_, _ = io.WriteString(w, chunk)
+		}
+		_, _ = io.WriteString(w, `","exit_code":-1,"stderr":"PRIVATE_ERROR"}`)
+	}), nil)
+	got, err := e.Replay(context.Background(), a.ID, "carol")
+	if err != nil || got.Status != StatusApproved || got.HTTPStatus != 200 || len(got.Result) > 512 || strings.Contains(got.Result, "PRIVATE_ERROR") || !strings.Contains(got.Result, `"exit_code":-1`) {
+		t.Fatalf("large output: %+v %v", got, err)
+	}
+}

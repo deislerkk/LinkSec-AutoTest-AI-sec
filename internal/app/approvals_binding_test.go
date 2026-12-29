@@ -20,7 +20,7 @@ func (a *approvalsAuditCollector) RecordSystem(e audit.Entry) { a.entries = appe
 
 func TestApprovalsReplayAssemblyAndEachAttemptAudit(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	for _, code := range []int{201, 503} {
+	for _, code := range []int{201, 503, 200} {
 		t.Run(http.StatusText(code), func(t *testing.T) {
 			s := approvals.NewMemStore()
 			gate, err := approvals.NewDefaultGateRouter()
@@ -45,7 +45,11 @@ func TestApprovalsReplayAssemblyAndEachAttemptAudit(t *testing.T) {
 					if session.Username != "system:replay" {
 						t.Error("wrong execution principal")
 					}
-					c.JSON(code, gin.H{"secret": "PRIVATE_RESPONSE"})
+					if code == 200 {
+						c.JSON(code, handler.RunCommandResponse{ExitCode: 5, Error: "PRIVATE_RESPONSE"})
+					} else {
+						c.JSON(code, gin.H{"secret": "PRIVATE_RESPONSE"})
+					}
 				})
 			}
 			collector := &approvalsAuditCollector{}
@@ -58,7 +62,7 @@ func TestApprovalsReplayAssemblyAndEachAttemptAudit(t *testing.T) {
 			}
 			_, _ = s.Decide(a.ID, approvals.StatusApproved, "bob", "")
 			attempts := 1
-			if code == 503 {
+			if code != 201 {
 				attempts = 4
 			}
 			for n := 1; n <= attempts; n++ {
@@ -69,7 +73,7 @@ func TestApprovalsReplayAssemblyAndEachAttemptAudit(t *testing.T) {
 				}
 				ev := collector.entries[n-1]
 				result := "success"
-				if code == 503 {
+				if code != 201 {
 					result = "failure"
 				}
 				if ev.Actor != "system:replay" || ev.Action != "approval_exec" || ev.Category != "approvals" || ev.Result != result || ev.ResourceID != a.ID || ev.Detail["on_behalf_of"] != "bob" || ev.Detail["attempts"] != n || ev.Detail["Actor"] != "system:replay" || ev.Detail["http_status"] != code {
