@@ -20,8 +20,8 @@ const (
 	StatusPending  = "pending"
 	StatusApproved = "approved"
 	StatusDenied   = "denied"
-	StatusExecuted = "executed" // v1.x 预留
-	StatusFailed   = "failed"   // v1.x 预留
+	StatusExecuted = "executed"
+	StatusFailed   = "failed"
 )
 
 // action_type 枚举（§7：5 实现 + 2 预留，对齐参考 HIGH_RISK_PATHS 五类）。
@@ -60,6 +60,8 @@ type ApprovalTicket struct {
 	Query        string `json:"query"`
 	BodyPreview  string `json:"body_preview"`
 	BodyRetained []byte `json:"-"` // 原始请求体留存，永不序列化到 API 响应
+	ContentType  string `json:"-"` // v1.2 §9.2: only this header is retained
+	Attempts     int    `json:"attempts"`
 	ProjectID    string `json:"project_id"`
 	Requester    string `json:"requester"`
 	Status       string `json:"status"`
@@ -73,15 +75,16 @@ type ApprovalTicket struct {
 
 // TicketRequest 是创建接缝的入参（被拦截原始请求的快照）。
 type TicketRequest struct {
-	ActionType string
-	Display    string
-	Note       string
-	Method     string
-	Path       string
-	Query      string
-	Body       []byte // ≤1MiB，超限拒收
-	ProjectID  string
-	Requester  string
+	ActionType  string
+	Display     string
+	Note        string
+	Method      string
+	Path        string
+	Query       string
+	Body        []byte // ≤1MiB，超限拒收
+	ContentType string
+	ProjectID   string
+	Requester   string
 }
 
 // Store 是审批中心存储接缝（进程内窄接口）。
@@ -182,6 +185,7 @@ func BuildTicket(req TicketRequest, id string, now time.Time) (ApprovalTicket, e
 		Query:        clamp(req.Query, MaxPathQueryLen),
 		BodyPreview:  bodyPreview(req.Body),
 		BodyRetained: append([]byte(nil), req.Body...),
+		ContentType:  req.ContentType,
 		ProjectID:    req.ProjectID,
 		Requester:    requester,
 		Status:       StatusPending,

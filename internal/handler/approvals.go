@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,14 +11,15 @@ import (
 	"go.uber.org/zap"
 
 	"linksec-ai/internal/approvals"
+	"linksec-ai/internal/authctx"
 	"linksec-ai/internal/config"
 	"linksec-ai/internal/security"
 )
 
 const (
-	auditCategoryApprovals      = "approvals"
-	auditActionApprovalApprove  = "approval_approve"
-	auditActionApprovalDeny     = "approval_deny"
+	auditCategoryApprovals     = "approvals"
+	auditActionApprovalApprove = "approval_approve"
+	auditActionApprovalDeny    = "approval_deny"
 )
 
 // approvalsAuditor 解耦 Handler 对 *audit.Service 的直接依赖，便于单测。
@@ -31,6 +33,109 @@ type ApprovalsHandler struct {
 	cfg     *config.Config
 	auditor approvalsAuditor
 	logger  *zap.Logger
+	replay  *approvals.ReplayExecutor
+}
+
+// SetReplayExecutor injects the internal executor; approve remains independent.
+func (h *ApprovalsHandler) SetReplayExecutor(e *approvals.ReplayExecutor) { h.replay = e }
+
+// Replay POST /api/approvals/:id/replay uses the existing approval:write mapping.
+func (h *ApprovalsHandler) Replay(c *gin.Context) {
+	id := strings.TrimSpace(c.Param("id"))
+	ticket, ok := h.store.GetApproval(id)
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "审批单不存在"})
+		return
+	}
+	user := h.currentUsername(c)
+	if user == ticket.Requester {
+		c.JSON(http.StatusForbidden, gin.H{"error": approvals.ErrReplayForbidden.Error()})
+		return
+	}
+	if ticket.Status != approvals.StatusApproved {
+		c.JSON(http.StatusConflict, gin.H{"error": approvals.ReplayConflictError{Status: ticket.Status}.Error(), "status": ticket.Status})
+		return
+	}
+	if h.replay == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "回放执行器未装配"})
+		return
+	}
+	updated, err := h.replay.Replay(c.Request.Context(), id, user)
+	if err != nil {
+		var conflict approvals.ReplayConflictError
+		switch {
+		case errors.Is(err, approvals.ErrNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"error": "审批单不存在"})
+		case errors.Is(err, approvals.ErrReplayForbidden):
+			c.JSON(http.StatusForbidden, gin.H{"error": approvals.ErrReplayForbidden.Error()})
+		case errors.As(err, &conflict):
+			c.JSON(http.StatusConflict, gin.H{"error": conflict.Error(), "status": conflict.Status})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "回放结果保存失败"})
+		}
+		return
+	}
+	c.JSON(http.StatusOK, updated)
+}
+
+// NewApprovalReplayTarget copies only frozen target handlers into a PRIVATE
+// engine. No listener exposes it. A persisted approval is an exact-operation
+// grant under v1.0's platform-wide approval:write boundary, not an impersonated
+// approver session or a live lookup of the approver's later role assignments.
+func NewApprovalReplayTarget(source gin.RoutesInfo, store approvals.Store, c2Enabled func() bool) (http.Handler, error) {
+	gate, err := approvals.NewDefaultGateRouter()
+	if err != nil {
+		return nil, err
+	}
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		grant, ok := approvals.ReplayGrantForRequest(c.Request)
+		if !ok || c.FullPath() != grant.Route.PathPrefix {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "无效回放凭证"})
+			return
+		}
+		permission := grant.Route.Domain + ":write"
+		if grant.Route.Domain == "terminal" || grant.Route.Domain == "test" {
+			permission = "terminal:execute"
+		}
+		// Scope is global ONLY inside this exact approved request; permission is
+		// restricted to this one route's operation. No token or caller headers.
+		session := security.Session{UserID: approvals.ReplayActor, Username: approvals.ReplayActor,
+			Scope: "all", Permissions: map[string]bool{permission: true}}
+		c.Set(security.ContextSessionKey, session)
+		c.Set(security.ContextUserIDKey, session.UserID)
+		c.Set(security.ContextUsernameKey, session.Username)
+		c.Set(security.ContextUserScopeKey, session.Scope)
+		principal := authctx.NewPrincipal(session.UserID, session.Username, session.Scope, session.Permissions)
+		c.Request = c.Request.WithContext(authctx.WithPrincipal(c.Request.Context(), principal))
+		c.Next()
+	})
+	engine.Use(security.RBACMiddleware(nil))
+	engine.Use(gate.GateMiddleware(store, security.ContextUsernameKey))
+	engine.Use(func(c *gin.Context) {
+		grant, _ := approvals.ReplayGrantForRequest(c.Request)
+		// Preserve the production C2 group's enablement guard when dispatching
+		// its final handlers without the original transport middleware chain.
+		if grant.Route.Domain == "c2" && c2Enabled != nil && !c2Enabled() {
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "c2_disabled"})
+			return
+		}
+		c.Next()
+	})
+	for _, frozen := range gate.Entries() {
+		var target gin.HandlerFunc
+		for _, route := range source {
+			if route.Method == frozen.Method && route.Path == frozen.PathPrefix {
+				target = route.HandlerFunc
+				break
+			}
+		}
+		if target == nil {
+			return nil, fmt.Errorf("missing frozen replay handler: %s %s", frozen.Method, frozen.PathPrefix)
+		}
+		engine.Handle(frozen.Method, frozen.PathPrefix, target)
+	}
+	return engine, nil
 }
 
 // NewApprovalsHandler 构造审批中心 HTTP 处理器。

@@ -43,6 +43,34 @@ type GateRouter struct {
 // NewGateRouter 构造空路由表。
 func NewGateRouter() *GateRouter { return &GateRouter{} }
 
+// Entries returns a defensive copy for assembly-time consumers.
+func (r *GateRouter) Entries() []GateRoute { return append([]GateRoute(nil), r.routes...) }
+
+// NewDefaultGateRouter registers the frozen v1.1 §6 list (v1.2 Q1a/Q6a).
+// The returned table is assembled once, before serving requests.
+func NewDefaultGateRouter() (*GateRouter, error) {
+	r := NewGateRouter()
+	for _, entry := range []GateRoute{
+		{"POST", "/api/c2/tasks", "c2", ActionC2Command, RiskCritical, "下发 C2 任务"},
+		{"POST", "/api/c2/sessions/:id/tasks", "c2", ActionC2Command, RiskCritical, "对会话下发 C2 任务"},
+		{"POST", "/api/c2/listeners", "c2", ActionC2Command, RiskCritical, "创建 C2 监听器"},
+		{"POST", "/api/c2/listeners/:id/start", "c2", ActionC2Command, RiskCritical, "启动 C2 监听器"},
+		{"POST", "/api/c2/payloads/oneliner", "c2", ActionPayloadGenerate, RiskHigh, "生成一句话载荷"},
+		{"POST", "/api/c2/payloads/build", "c2", ActionPayloadGenerate, RiskHigh, "构建载荷"},
+		{"POST", "/api/c2/files/upload", "c2", ActionC2Command, RiskHigh, "向植入体上传文件"},
+		{"POST", "/api/webshell/exec", "webshell", ActionWebshellExec, RiskCritical, "WebShell 命令执行"},
+		{"POST", "/api/webshell/file", "webshell", ActionWebshellExec, RiskHigh, "WebShell 文件操作"},
+		{"POST", "/api/terminal/run", "terminal", ActionTerminalCommand, RiskHigh, "终端命令执行"},
+		{"POST", "/api/terminal/run/stream", "terminal", ActionTerminalCommand, RiskHigh, "终端流式命令执行"},
+		{"POST", "/api/gate-test/demo", "test", ActionTerminalCommand, RiskHigh, "测试治理操作"},
+	} {
+		if err := r.Register(entry); err != nil {
+			return nil, err
+		}
+	}
+	return r, nil
+}
+
 // Register 注册条目：校验字段合法 + 重名/冲突校验（同 method+prefix 拒绝，装配期中心表）。
 func (r *GateRouter) Register(route GateRoute) error {
 	route.Method = strings.ToUpper(strings.TrimSpace(route.Method))
@@ -68,10 +96,15 @@ func (r *GateRouter) Register(route GateRoute) error {
 // Match 返回命中的条目（method 精确 + path 前缀，最长前缀优先），未命中 ok=false。
 func (r *GateRouter) Match(method, path string) (GateRoute, bool) {
 	m := strings.ToUpper(method)
+	// Frozen §6.3 exclusions take precedence over the broader creation prefixes.
+	if m == http.MethodPost && (gatePathPrefix("/api/c2/listeners/:id/stop", path) ||
+		gatePathPrefix("/api/c2/tasks/:id/cancel", path)) {
+		return GateRoute{}, false
+	}
 	var best GateRoute
 	found := false
 	for _, route := range r.routes {
-		if route.Method == m && strings.HasPrefix(path, route.PathPrefix) {
+		if route.Method == m && gatePathPrefix(route.PathPrefix, path) {
 			if !found || len(route.PathPrefix) > len(best.PathPrefix) {
 				best = route
 				found = true
@@ -81,11 +114,40 @@ func (r *GateRouter) Match(method, path string) (GateRoute, bool) {
 	return best, found
 }
 
+// gatePathPrefix preserves prefix matching and resolves Gin's :id segments.
+func gatePathPrefix(prefix, path string) bool {
+	for strings.Contains(prefix, ":") {
+		colon := strings.IndexByte(prefix, ':')
+		literal := prefix[:colon]
+		if !strings.HasPrefix(path, literal) {
+			return false
+		}
+		path = path[len(literal):]
+		end := strings.IndexByte(path, '/')
+		if end == 0 || path == "" {
+			return false
+		}
+		next := strings.IndexByte(prefix[colon:], '/')
+		if next < 0 {
+			return true
+		}
+		if end < 0 {
+			return false
+		}
+		prefix, path = prefix[colon+next:], path[end:]
+	}
+	return strings.HasPrefix(path, prefix)
+}
+
 // GateMiddleware 是高危操作拦截产单中间件。
 // 未命中 = 放行零影响；命中后读 body（>1MiB → 413 零产单）并走 store.CreateApprovalTicket 产单。
 // requester 从上下文捕获 username（usernameKey），空值经 BuildTicket 回退 anonymous。
 func (r *GateRouter) GateMiddleware(store Store, usernameKey string) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if _, internal := ReplayGrantForRequest(c.Request); internal {
+			c.Next()
+			return
+		}
 		route, ok := r.Match(c.Request.Method, c.Request.URL.Path)
 		if !ok {
 			c.Next()
@@ -102,13 +164,14 @@ func (r *GateRouter) GateMiddleware(store Store, usernameKey string) gin.Handler
 		}
 		requester := c.GetString(usernameKey)
 		ticket, err := store.CreateApprovalTicket(TicketRequest{
-			ActionType: route.ActionType,
-			Display:    route.Display,
-			Method:     c.Request.Method,
-			Path:       c.Request.URL.Path,
-			Query:      c.Request.URL.RawQuery,
-			Body:       body,
-			Requester:  requester,
+			ActionType:  route.ActionType,
+			Display:     route.Display,
+			Method:      c.Request.Method,
+			Path:        c.Request.URL.Path,
+			Query:       c.Request.URL.RawQuery,
+			Body:        body,
+			ContentType: c.Request.Header.Get("Content-Type"),
+			Requester:   requester,
 		})
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "创建审批单失败"})
