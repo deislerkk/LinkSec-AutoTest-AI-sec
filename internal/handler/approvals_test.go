@@ -217,6 +217,36 @@ func TestApprovalsReplayC2DisabledAndMissingRoutes(t *testing.T) {
 	}
 }
 
+func TestApprovalsListReplayTerminalResults(t *testing.T) {
+	s := approvals.NewMemStore()
+	for _, success := range []bool{true, false} {
+		a := seedApproval(t, s, "alice")
+		_, _ = s.Decide(a.ID, approvals.StatusApproved, "bob", "")
+		n := 1
+		if !success {
+			n = 4
+		}
+		var claimed approvals.ApprovalTicket
+		for i := 0; i < n; i++ {
+			claimed, _ = s.BeginReplay(a.ID)
+		}
+		_, _ = s.FinishReplay(a.ID, claimed.Attempts, approvals.ReplayOutcome{HTTPStatus: 207, Success: success, Summary: `{"kind":"fixture"}`})
+	}
+	r := newApprovalsTestRouter(NewApprovalsHandler(s, nil, nil))
+	for _, status := range []string{"executed", "failed"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/api/approvals?status="+status, nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"total":1`) || !strings.Contains(w.Body.String(), `"status":"`+status+`"`) || !strings.Contains(w.Body.String(), `"http_status":207`) || strings.Contains(w.Body.String(), "body_retained") {
+			t.Errorf("%s: %d %s", status, w.Code, w.Body.String())
+		}
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/api/approvals?status=invalid", nil))
+	if w.Code != 400 {
+		t.Fatalf("invalid status: %d", w.Code)
+	}
+}
+
 type fakeApprovalsAuditor struct {
 	called   bool
 	category string

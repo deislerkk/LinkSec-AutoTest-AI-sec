@@ -21,7 +21,22 @@ func NewApprovalsStore(db *DB) *ApprovalsStore {
 // SetCreateAudit 装配 approval_create 审计钩子（nil 安全，未装配则不触发）。
 func (s *ApprovalsStore) SetCreateAudit(f approvals.CreateAuditFunc) { s.onCreate = f }
 
-const approvalColumns = "id, action_type, display, note, method, path, query, body_retained, project_id, requester, status, decided_by, decided_at, decision_note, result, http_status, created_at"
+const approvalColumns = "id, action_type, display, note, method, path, query, body_retained, project_id, requester, status, decided_by, decided_at, decision_note, result, http_status, created_at, attempts, content_type"
+
+// EnsureReplaySchema is called at application assembly before any approval
+// queries. v1.2 §9 permits exactly these two additive migrations; result and
+// http_status already exist in the frozen v1.0 CREATE TABLE.
+func (s *ApprovalsStore) EnsureReplaySchema() error {
+	if s.db == nil {
+		return fmt.Errorf("database is nil")
+	}
+	if err := s.db.addColumnIfMissing("approvals", "attempts",
+		"ALTER TABLE approvals ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	return s.db.addColumnIfMissing("approvals", "content_type",
+		"ALTER TABLE approvals ADD COLUMN content_type TEXT NOT NULL DEFAULT ''")
+}
 
 // CreateApprovalTicket 实现 approvals.Store（body_retained 落 BLOB，body_preview 读取时回显）。
 func (s *ApprovalsStore) CreateApprovalTicket(req approvals.TicketRequest) (approvals.ApprovalTicket, error) {
@@ -34,10 +49,12 @@ func (s *ApprovalsStore) CreateApprovalTicket(req approvals.TicketRequest) (appr
 		return approvals.ApprovalTicket{}, err
 	}
 	_, err = s.db.Exec(`
-		INSERT INTO approvals (id, action_type, display, note, method, path, query, body_retained, project_id, requester, status, decided_by, decided_at, decision_note, result, http_status, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', 0, ?)`,
+		INSERT INTO approvals (`+approvalColumns+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		ticket.ID, ticket.ActionType, ticket.Display, ticket.Note, ticket.Method, ticket.Path, ticket.Query,
-		ticket.BodyRetained, ticket.ProjectID, ticket.Requester, ticket.Status, ticket.CreatedAt)
+		ticket.BodyRetained, ticket.ProjectID, ticket.Requester, ticket.Status, ticket.DecidedBy,
+		ticket.DecidedAt, ticket.DecisionNote, ticket.Result, ticket.HTTPStatus, ticket.CreatedAt,
+		ticket.Attempts, ticket.ContentType)
 	if err != nil {
 		return approvals.ApprovalTicket{}, err
 	}
@@ -108,20 +125,94 @@ func (s *ApprovalsStore) Decide(id, decision, decider, note string) (approvals.A
 		return t, approvals.AlreadyDecidedError{Status: t.Status}
 	}
 	now := time.Now().Format(approvals.TimeLayout)
-	if _, err := s.db.Exec(`
-		UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ?`,
-		decision, decider, now, approvals.ClampText(note, approvals.MaxDecisionNoteLen), id); err != nil {
+	res, err := s.db.Exec(`
+		UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ? AND status = ?`,
+		decision, decider, now, approvals.ClampText(note, approvals.MaxDecisionNoteLen), id, approvals.StatusPending)
+	if err != nil {
 		return approvals.ApprovalTicket{}, err
 	}
-	updated, _ := s.GetApproval(id)
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	updated, ok := s.GetApproval(id)
+	if !ok {
+		return approvals.ApprovalTicket{}, approvals.ErrNotFound
+	}
+	if rows != 1 {
+		return updated, approvals.AlreadyDecidedError{Status: updated.Status}
+	}
 	return updated, nil
 }
+
+// BeginReplay atomically consumes one persisted attempt, before any side effect.
+func (s *ApprovalsStore) BeginReplay(id string) (approvals.ApprovalTicket, error) {
+	if s.db == nil {
+		return approvals.ApprovalTicket{}, fmt.Errorf("database is nil")
+	}
+	res, err := s.db.Exec(`UPDATE approvals SET attempts = attempts + 1 WHERE id = ? AND status = ? AND attempts < ?`,
+		id, approvals.StatusApproved, approvals.MaxReplayAttempts)
+	if err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	if rows == 0 {
+		// Recover an interrupted last attempt: never dispatch a fifth operation.
+		if _, err := s.db.Exec(`UPDATE approvals SET status = ? WHERE id = ? AND status = ? AND attempts >= ?`,
+			approvals.StatusFailed, id, approvals.StatusApproved, approvals.MaxReplayAttempts); err != nil {
+			return approvals.ApprovalTicket{}, err
+		}
+	}
+	t, ok := s.GetApproval(id)
+	if !ok {
+		return approvals.ApprovalTicket{}, approvals.ErrNotFound
+	}
+	if rows != 1 {
+		return t, approvals.ReplayConflictError{Status: t.Status}
+	}
+	return t, nil
+}
+
+// FinishReplay is conditional on both state and claimed attempt number. A late
+// or duplicate completion cannot overwrite a newer attempt or terminal state.
+func (s *ApprovalsStore) FinishReplay(id string, attempt int, out approvals.ReplayOutcome) (approvals.ApprovalTicket, error) {
+	if s.db == nil {
+		return approvals.ApprovalTicket{}, fmt.Errorf("database is nil")
+	}
+	if attempt < 1 || attempt > approvals.MaxReplayAttempts {
+		return approvals.ApprovalTicket{}, approvals.ReplayConflictError{Status: approvals.StatusApproved}
+	}
+	res, err := s.db.Exec(`UPDATE approvals SET status = ?, result = ?, http_status = ? WHERE id = ? AND status = ? AND attempts = ?`,
+		approvals.ReplayStatus(attempt, out.Success), approvals.ClampText(out.Summary, 512), out.HTTPStatus,
+		id, approvals.StatusApproved, attempt)
+	if err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return approvals.ApprovalTicket{}, err
+	}
+	t, ok := s.GetApproval(id)
+	if !ok {
+		return approvals.ApprovalTicket{}, approvals.ErrNotFound
+	}
+	if rows != 1 {
+		return t, approvals.ReplayConflictError{Status: t.Status}
+	}
+	return t, nil
+}
+
+var _ approvals.ReplayStore = (*ApprovalsStore)(nil)
 
 func scanApproval(sc rowScanner) (approvals.ApprovalTicket, error) {
 	var t approvals.ApprovalTicket
 	var bodyRetained []byte
 	if err := sc.Scan(&t.ID, &t.ActionType, &t.Display, &t.Note, &t.Method, &t.Path, &t.Query, &bodyRetained,
-		&t.ProjectID, &t.Requester, &t.Status, &t.DecidedBy, &t.DecidedAt, &t.DecisionNote, &t.Result, &t.HTTPStatus, &t.CreatedAt); err != nil {
+		&t.ProjectID, &t.Requester, &t.Status, &t.DecidedBy, &t.DecidedAt, &t.DecisionNote, &t.Result, &t.HTTPStatus, &t.CreatedAt,
+		&t.Attempts, &t.ContentType); err != nil {
 		return approvals.ApprovalTicket{}, err
 	}
 	t.BodyRetained = bodyRetained
